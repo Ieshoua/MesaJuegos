@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ajedrez Multijugador - Base</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Pantalla de Menú Principal -->
+  <div id="menu-screen" class="screen active">
+    <div class="container">
+      <h1>Ajedrez Multijugador</h1>
+      <p class="subtitle">Base de prueba de conexión</p>
+      <div class="menu-buttons">
+        <button id="btn-biblioteca" class="btn btn-secondary">Biblioteca</button>
+        <button id="btn-jugar" class="btn btn-primary">Jugar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pantalla Biblioteca (placeholder) -->
+  <div id="biblioteca-screen" class="screen">
+    <div class="container">
+      <h2>Biblioteca</h2>
+      <p>Próximamente...</p>
+      <button id="btn-volver-menu" class="btn btn-secondary">Volver al menú</button>
+    </div>
+  </div>
+
+  <!-- Pantalla Crear / Unirse -->
+  <div id="lobby-screen" class="screen">
+    <div class="container">
+      <h2>Partida</h2>
+      <div class="lobby-options">
+        <button id="btn-crear" class="btn btn-primary">Crear partida</button>
+        <button id="btn-unirse" class="btn btn-primary">Unirse a partida</button>
+        <button id="btn-volver-lobby" class="btn btn-secondary">Volver</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Formulario Crear Partida -->
+  <div id="crear-screen" class="screen">
+    <div class="container form-container">
+      <h2>Crear partida</h2>
+      <form id="form-crear">
+        <label>Nombre de la sala (ID) <span class="limit">máx. 14</span></label>
+        <input type="text" id="crear-sala" maxlength="14" required autocomplete="off">
+
+        <label>Contraseña de la sala <span class="limit">máx. 14</span></label>
+        <input type="password" id="crear-sala-pass" maxlength="14" required>
+
+        <label>Tu nombre de jugador <span class="limit">máx. 14</span></label>
+        <input type="text" id="crear-nombre" maxlength="14" required autocomplete="off">
+
+        <label>Contraseña de tu jugador <span class="limit">máx. 14</span></label>
+        <input type="password" id="crear-nombre-pass" maxlength="14" required>
+
+        <label>Color de tu peón</label>
+        <select id="crear-color">
+          <option value="white">Blanco</option>
+          <option value="black">Negro</option>
+          <option value="red">Rojo</option>
+          <option value="blue">Azul</option>
+          <option value="green">Verde</option>
+          <option value="yellow">Amarillo</option>
+        </select>
+
+        <div class="form-buttons">
+          <button type="submit" class="btn btn-primary">Crear sala</button>
+          <button type="button" id="btn-cancelar-crear" class="btn btn-secondary">Cancelar</button>
+        </div>
+      </form>
+      <p id="crear-error" class="error"></p>
+    </div>
+  </div>
+
+  <!-- Formulario Unirse -->
+  <div id="unirse-screen" class="screen">
+    <div class="container form-container">
+      <h2>Unirse a partida</h2>
+      <form id="form-unirse">
+        <label>Nombre de la sala (ID) <span class="limit">máx. 14</span></label>
+        <input type="text" id="unirse-sala" maxlength="14" required autocomplete="off">
+
+        <label>Contraseña de la sala <span class="limit">máx. 14</span></label>
+        <input type="password" id="unirse-sala-pass" maxlength="14" required>
+
+        <label>Tu nombre de jugador <span class="limit">máx. 14</span></label>
+        <input type="text" id="unirse-nombre" maxlength="14" required autocomplete="off">
+
+        <label>Contraseña de tu jugador <span class="limit">máx. 14</span></label>
+        <input type="password" id="unirse-nombre-pass" maxlength="14" required>
+
+        <label>Color de tu peón</label>
+        <select id="unirse-color">
+          <option value="white">Blanco</option>
+          <option value="black">Negro</option>
+          <option value="red">Rojo</option>
+          <option value="blue">Azul</option>
+          <option value="green">Verde</option>
+          <option value="yellow">Amarillo</option>
+        </select>
+
+        <div class="form-buttons">
+          <button type="submit" class="btn btn-primary">Unirse</button>
+          <button type="button" id="btn-cancelar-unirse" class="btn btn-secondary">Cancelar</button>
+        </div>
+      </form>
+      <p id="unirse-error" class="error"></p>
+    </div>
+  </div>
+
+  <!-- Pantalla del Tablero -->
+  <div id="juego-screen" class="screen">
+    <div class="game-header">
+      <div>
+        <strong>Sala:</strong> <span id="info-sala"></span>
+        <span id="info-jugador"></span>
+      </div>
+      <button id="btn-salir" class="btn btn-danger btn-sm">Salir de la partida</button>
+    </div>
+
+    <div class="board-wrapper">
+      <div id="board" class="board"></div>
+    </div>
+
+    <div class="game-info">
+      <p>Haz clic en una casilla vacía para colocar o mover tu peón (máximo 1 casilla de distancia).</p>
+      <p id="estado-movimiento" class="status"></p>
+    </div>
+  </div>
+
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
