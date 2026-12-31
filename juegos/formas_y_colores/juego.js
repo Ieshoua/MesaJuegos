@@ -3,7 +3,6 @@ window.MesaGames = window.MesaGames || {};
 window.MesaGames.formas_y_colores = (() => {
   const SHAPES = ["circle", "triangle", "square", "diamond", "cross", "pentagon"];
 
-  // Paleta de alto contraste (evita azules/rosas confusos)
   const COLORS = [
     { id: "red",    hex: "#ef4444", label: "Rojo" },
     { id: "blue",   hex: "#2563eb", label: "Azul" },
@@ -86,6 +85,7 @@ window.MesaGames.formas_y_colores = (() => {
       turnOrder: playerNames,
       turnIndex: 0,
       playerCount: playerNames.length,
+      assistEnabled: false,
       deck,
       hands,
       scores,
@@ -320,6 +320,18 @@ window.MesaGames.formas_y_colores = (() => {
     });
   }
 
+  async function toggleAssist() {
+    if (!ctx || !ctx.isAdmin || !state) return;
+    const nextAssist = !Boolean(state.assistEnabled);
+    await ctx.roomRef.update({
+      formasState: {
+        ...state,
+        assistEnabled: nextAssist,
+        lastMove: `Admin ${nextAssist ? "activó" : "desactivó"} la asistencia de casillas.`
+      }
+    });
+  }
+
   async function restartGame() {
     if (!ctx || !ctx.isAdmin || !roomData) return;
     const playerNames = Object.keys(roomData.players || {});
@@ -338,7 +350,8 @@ window.MesaGames.formas_y_colores = (() => {
     const isMyTurn = turnName === ctx.playerName && !state.winner;
     const board = state.board || {};
     const myHand = state.hands?.[ctx.playerName] || [];
-    const selectedTile = isMyTurn && selectedHandIndex !== null ? myHand[selectedHandIndex] : null;
+    const assistEnabled = Boolean(state.assistEnabled);
+    const selectedTile = assistEnabled && isMyTurn && selectedHandIndex !== null ? myHand[selectedHandIndex] : null;
     const bounds = getBounds(board);
     const cols = bounds.maxC - bounds.minC + 1;
 
@@ -384,13 +397,13 @@ window.MesaGames.formas_y_colores = (() => {
         <div class="fc-header">
           <div>
             <strong>Figuras y Colores</strong>
-            <span class="fc-muted"> · Banco: <strong>${(state.deck || []).length}</strong> fichas</span>
+            <span class="fc-muted"> · Banco: <strong>${(state.deck || []).length}</strong> fichas · Asistencia: <strong>${assistEnabled ? "ON" : "OFF"}</strong></span>
           </div>
           <div>Turno: <strong>${state.winner ? `Ganó ${state.winner}` : turnName}</strong></div>
         </div>
         <div class="fc-scoreboard">${scoreboard}</div>
         <div class="fc-board-wrap">
-          <div class="fc-board" style="grid-template-columns: repeat(${cols}, minmax(40px, 1fr));">
+          <div class="fc-board" style="grid-template-columns: repeat(${cols}, 44px);">
             ${gridHtml}
           </div>
         </div>
@@ -399,7 +412,10 @@ window.MesaGames.formas_y_colores = (() => {
           <div class="fc-actions">
             <button id="btn-comer-ficha" type="button" class="btn btn-secondary btn-sm" ${!isMyTurn ? "disabled" : ""}>Comer ficha</button>
             <button id="btn-pasar-turno" type="button" class="btn btn-secondary btn-sm" ${!isMyTurn ? "disabled" : ""}>Pasar turno</button>
-            ${ctx.isAdmin ? `<button id="btn-reiniciar-fc" type="button" class="btn btn-primary btn-sm">Reiniciar (Admin)</button>` : ""}
+            ${ctx.isAdmin ? `
+              <button id="btn-asistencia-fc" type="button" class="btn btn-secondary btn-sm">Asistencia: ${assistEnabled ? "ON" : "OFF"}</button>
+              <button id="btn-reiniciar-fc" type="button" class="btn btn-primary btn-sm">Reiniciar (Admin)</button>
+            ` : ""}
           </div>
         </div>
       </div>
@@ -421,6 +437,7 @@ window.MesaGames.formas_y_colores = (() => {
 
     ctx.container.querySelector("#btn-comer-ficha")?.addEventListener("click", drawTile);
     ctx.container.querySelector("#btn-pasar-turno")?.addEventListener("click", passTurn);
+    ctx.container.querySelector("#btn-asistencia-fc")?.addEventListener("click", toggleAssist);
     ctx.container.querySelector("#btn-reiniciar-fc")?.addEventListener("click", restartGame);
 
     setStatus(state.lastMove || "Selecciona una ficha y una casilla válida.");
