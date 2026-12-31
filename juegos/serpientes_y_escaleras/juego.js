@@ -38,21 +38,28 @@ window.MesaGames.serpientes_y_escaleras = (() => {
     `
   };
 
+  const STEP_MS = 450;
+  const LADDER_MS = 1900;
+  const SNAKE_MS = 2150;
+
   let ctx = null;
   let roomListener = null;
   let roomData = null;
   let state = null;
   let initInFlight = false;
   let lastSeenRollId = null;
+  let animRaf = null;
   let animTimer = null;
   let animToken = 0;
   let visualPositions = {};
-  let activeAnim = null; // { player, cell, mode: 'hop'|'climb'|'slide' }
-
-  const sleep = (ms) => new Promise((r) => { animTimer = setTimeout(r, ms); });
+  let activeAnim = null; // { player, left, top, scale, rotate }
 
   function clearAnim() {
     animToken += 1;
+    if (animRaf) {
+      cancelAnimationFrame(animRaf);
+      animRaf = null;
+    }
     if (animTimer) {
       clearTimeout(animTimer);
       animTimer = null;
@@ -169,6 +176,79 @@ window.MesaGames.serpientes_y_escaleras = (() => {
     return (players[name] && players[name].color) || (name === ctx?.playerName ? ctx.playerColor : "white");
   }
 
+  function updateMoverDom() {
+    if (!ctx || !activeAnim) return;
+    const el = ctx.container.querySelector(".se-mover-pawn");
+    if (!el) {
+      render();
+      return;
+    }
+    el.style.left = `${activeAnim.left}%`;
+    el.style.top = `${activeAnim.top}%`;
+    el.style.transform = `translate(-50%, -50%) rotate(${activeAnim.rotate}deg) scale(${activeAnim.scale})`;
+  }
+
+  function animateSegment(player, fromCell, toCell, duration, mode, token) {
+    return new Promise((resolve) => {
+      const a = getCellPercent(fromCell);
+      const b = getCellPercent(toCell);
+      const dx = b.left - a.left;
+      const dy = b.top - a.top;
+      const len = Math.hypot(dx, dy) || 1;
+      const perpX = -dy / len;
+      const perpY = dx / len;
+      const start = performance.now();
+
+      function frame(now) {
+        if (token !== animToken || !ctx) {
+          resolve();
+          return;
+        }
+        const rawT = Math.min(1, (now - start) / duration);
+        let left = a.left;
+        let top = a.top;
+        let scale = 1.15;
+        let rotate = 0;
+
+        if (mode === "hop") {
+          const ease = 1 - Math.pow(1 - rawT, 2);
+          const arc = Math.sin(rawT * Math.PI) * 2.2;
+          left = a.left + dx * ease;
+          top = a.top + dy * ease - arc;
+          scale = 1.12 + Math.sin(rawT * Math.PI) * 0.16;
+        } else if (mode === "climb") {
+          // Subida lenta y constante por peldaños
+          const rungs = 6;
+          const rungStep = Math.sin(rawT * Math.PI * rungs) * 0.45;
+          left = a.left + dx * rawT;
+          top = a.top + dy * rawT - Math.max(0, rungStep);
+          scale = 1.2 + Math.sin(rawT * Math.PI) * 0.12;
+          rotate = Math.sin(rawT * Math.PI * rungs) * 4;
+        } else if (mode === "slide") {
+          // Resbaladilla: acelera al bajar y ondea sobre la serpiente
+          const easeIn = rawT * rawT;
+          const wave = Math.sin(rawT * Math.PI * 3.5) * 2.6 * (1 - rawT * 0.35);
+          left = a.left + dx * easeIn + perpX * wave;
+          top = a.top + dy * easeIn + perpY * wave;
+          scale = 1.22 - rawT * 0.24;
+          rotate = -18 * rawT + Math.sin(rawT * Math.PI * 3.5) * 14;
+        }
+
+        activeAnim = { player, left, top, scale, rotate };
+        updateMoverDom();
+
+        if (rawT < 1) {
+          animRaf = requestAnimationFrame(frame);
+        } else {
+          animRaf = null;
+          resolve();
+        }
+      }
+
+      animRaf = requestAnimationFrame(frame);
+    });
+  }
+
   async function playTurnSequence(currentState) {
     const myToken = ++animToken;
     const roller = currentState.lastRoller;
@@ -188,21 +268,30 @@ window.MesaGames.serpientes_y_escaleras = (() => {
     }
     if (myToken !== animToken || !ctx) return;
 
+    let cursor = steps.length
+      ? Math.max(1, steps[0] - 1)
+      : (special?.from ?? currentState.positions?.[roller] ?? 1);
+
+    const startPct = getCellPercent(cursor);
+    activeAnim = { player: roller, left: startPct.left, top: startPct.top, scale: 1.15, rotate: 0 };
+    render();
+
     for (const cell of steps) {
       if (myToken !== animToken || !ctx) return;
-      activeAnim = { player: roller, cell, mode: "hop" };
-      render();
-      await sleep(270);
+      await animateSegment(roller, cursor, cell, STEP_MS, "hop", myToken);
+      cursor = cell;
     }
 
     if (special && special.from && special.to && myToken === animToken && ctx) {
-      activeAnim = {
-        player: roller,
-        cell: special.to,
-        mode: special.type === "ladder" ? "climb" : "slide"
-      };
-      render();
-      await sleep(special.type === "ladder" ? 980 : 1080);
+      const isLadder = special.type === "ladder";
+      await animateSegment(
+        roller,
+        special.from,
+        special.to,
+        isLadder ? LADDER_MS : SNAKE_MS,
+        isLadder ? "climb" : "slide",
+        myToken
+      );
     }
 
     if (myToken !== animToken || !ctx) return;
@@ -344,13 +433,11 @@ window.MesaGames.serpientes_y_escaleras = (() => {
 
     let moverHtml = "";
     if (activeAnim) {
-      const pct = getCellPercent(activeAnim.cell);
       const color = getPlayerColor(activeAnim.player);
       const bg = COLOR_HEX[color] || "#3b82f6";
       const textColor = (color === "white" || color === "yellow") ? "#0f172a" : "#ffffff";
-      const cls = activeAnim.mode === "climb" ? "is-climbing" : activeAnim.mode === "slide" ? "is-sliding" : "is-hop";
       moverHtml = `
-        <div class="se-mover-pawn ${cls}" style="left:${pct.left}%;top:${pct.top}%;background:${bg};color:${textColor};">
+        <div class="se-mover-pawn" style="left:${activeAnim.left}%;top:${activeAnim.top}%;transform:translate(-50%,-50%) rotate(${activeAnim.rotate}deg) scale(${activeAnim.scale});background:${bg};color:${textColor};">
           ${activeAnim.player.slice(0, 2).toUpperCase()}
         </div>
       `;
