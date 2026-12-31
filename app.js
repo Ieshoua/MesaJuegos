@@ -42,6 +42,124 @@ let roomsListRef = null;
 let activeGameModule = null;
 let activeGameStyleEl = null;
 
+// ====================== CHAT DE SALA ======================
+let chatRef = null;
+let chatListener = null;
+let chatUnread = 0;
+let chatMinimized = false;
+
+const CHAT_COLOR_HEX = {
+  white: "#f8fafc",
+  black: "#94a3b8",
+  red: "#ef4444",
+  blue: "#3b82f6",
+  green: "#22c55e",
+  yellow: "#eab308",
+  purple: "#a855f7",
+  orange: "#f97316"
+};
+
+function updateChatBadge() {
+  const badge = document.getElementById("chat-badge");
+  if (!badge) return;
+  if (chatUnread > 0 && chatMinimized) {
+    badge.textContent = String(chatUnread);
+    badge.classList.remove("hidden");
+  } else {
+    badge.classList.add("hidden");
+  }
+}
+
+function setChatMinimized(minimized) {
+  chatMinimized = minimized;
+  const panel = document.getElementById("room-chat-panel");
+  const fab = document.getElementById("btn-abrir-chat");
+  if (panel) panel.classList.toggle("hidden", minimized);
+  if (fab) fab.classList.toggle("hidden", !minimized);
+  if (!minimized) {
+    chatUnread = 0;
+    updateChatBadge();
+    const list = document.getElementById("chat-messages");
+    if (list) list.scrollTop = list.scrollHeight;
+  }
+}
+
+function appendChatMessage(msg) {
+  const list = document.getElementById("chat-messages");
+  if (!list || !msg) return;
+
+  const item = document.createElement("div");
+  item.className = "chat-msg";
+  item.style.setProperty("--msg-color", CHAT_COLOR_HEX[msg.color] || "#38bdf8");
+
+  const meta = document.createElement("div");
+  meta.className = "chat-msg-meta";
+  const time = msg.ts
+    ? new Date(msg.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : "";
+  meta.textContent = `${msg.sender || "Jugador"}${time ? ` · ${time}` : ""}`;
+
+  const text = document.createElement("div");
+  text.className = "chat-msg-text";
+  text.textContent = String(msg.text || "");
+
+  item.append(meta, text);
+  list.appendChild(item);
+  list.scrollTop = list.scrollHeight;
+
+  if (chatMinimized && msg.sender !== currentPlayer) {
+    chatUnread += 1;
+    updateChatBadge();
+  }
+}
+
+function cleanupRoomChat() {
+  if (chatRef && chatListener) {
+    chatRef.off("child_added", chatListener);
+  }
+  chatRef = null;
+  chatListener = null;
+  chatUnread = 0;
+  chatMinimized = false;
+
+  const list = document.getElementById("chat-messages");
+  if (list) list.innerHTML = "";
+  document.getElementById("room-chat-panel")?.classList.add("hidden");
+  document.getElementById("btn-abrir-chat")?.classList.add("hidden");
+  updateChatBadge();
+}
+
+function mountRoomChat(roomId) {
+  cleanupRoomChat();
+  if (!roomId) return;
+
+  setChatMinimized(false);
+  chatRef = db.ref(`rooms/${roomId}/chat`).limitToLast(50);
+  chatListener = chatRef.on("child_added", (snap) => {
+    appendChatMessage(snap.val());
+  });
+}
+
+document.getElementById("btn-toggle-chat")?.addEventListener("click", () => setChatMinimized(true));
+document.getElementById("btn-abrir-chat")?.addEventListener("click", () => setChatMinimized(false));
+
+document.getElementById("form-chat")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!currentRoom || !currentPlayer) return;
+
+  const input = document.getElementById("chat-input");
+  const text = (input?.value || "").trim();
+  if (!text) return;
+
+  input.value = "";
+  await db.ref(`rooms/${currentRoom}/chat`).push({
+    sender: currentPlayer,
+    color: currentColor || "white",
+    text: text.slice(0, 180),
+    ts: Date.now()
+  });
+});
+
 // ====================== UTILIDADES ======================
 function isValidAscii(str) {
   return /^[\x20-\x7E]*$/.test(str);
@@ -184,13 +302,12 @@ function setColorPickerValue(inputId, color, animate = true) {
     dot.classList.remove("is-selected");
     dot.setAttribute("aria-pressed", active ? "true" : "false");
     if (active) {
-      if (animate) void dot.offsetWidth; // reinicia colorDotPop
+      if (animate) void dot.offsetWidth;
       dot.classList.add("is-selected");
     }
   });
 }
 
-// Delegación global: funciona aunque se muestre/oculte #join-form-box
 document.addEventListener("click", (e) => {
   const dot = e.target.closest(".color-picker-dots .color-dot");
   if (!dot) return;
@@ -308,7 +425,7 @@ document.getElementById("btn-crear").addEventListener("click", () => {
   const currentId = document.getElementById("crear-juego").value || CATALOG_LIST[0].id;
   selectGameForRoom(currentId);
   hydrateColorPickers();
-  setColorPickerValue("crear-color", document.getElementById("crear-color").value || "white");
+  setColorPickerValue("crear-color", document.getElementById("crear-color").value || "white", false);
   showScreen("crear-screen");
 });
 
@@ -407,9 +524,9 @@ document.getElementById("btn-unirse").addEventListener("click", () => {
         if (saved && players[saved.player] && players[saved.player].password === saved.pass) {
           document.getElementById("unirse-nombre").value = saved.player;
           document.getElementById("unirse-nombre-pass").value = saved.pass;
-          setColorPickerValue("unirse-color", saved.color || "white");
+          setColorPickerValue("unirse-color", saved.color || "white", false);
         } else {
-          setColorPickerValue("unirse-color", document.getElementById("unirse-color").value || "white");
+          setColorPickerValue("unirse-color", document.getElementById("unirse-color").value || "white", false);
         }
 
         joinBox.classList.remove("hidden");
@@ -627,7 +744,10 @@ function renderWaitingRoom(container, roomData, isAdmin, onStart) {
 }
 
 function cleanupRoomWatchers() {
-  if (window.MesaDado && typeof window.MesaDado.cerrar === "function") {
+  cleanupRoomChat();
+  if (window.MesaDado && typeof window.MesaDado.desmontar === "function") {
+    window.MesaDado.desmontar();
+  } else if (window.MesaDado && typeof window.MesaDado.cerrar === "function") {
     window.MesaDado.cerrar();
   }
   if (activeGameModule && typeof activeGameModule.destroy === "function") {
@@ -656,6 +776,7 @@ async function iniciarPartida() {
   const gameCfg = GAMES_CATALOG[currentGameKey] || CATALOG_LIST[0];
 
   cleanupRoomWatchers();
+  mountRoomChat(currentRoom);
 
   setActiveGameStylesheet(gameCfg.style);
   boardWrapper.innerHTML = `<div id="custom-game-root" style="width:100%;"></div>`;
@@ -693,7 +814,9 @@ async function iniciarPartida() {
           mod.destroy();
           mountedGame = false;
         }
-        if (window.MesaDado && typeof window.MesaDado.cerrar === "function") {
+        if (window.MesaDado && typeof window.MesaDado.desmontar === "function") {
+          window.MesaDado.desmontar();
+        } else if (window.MesaDado && typeof window.MesaDado.cerrar === "function") {
           window.MesaDado.cerrar();
         }
         if (statusEl) statusEl.textContent = "Sala en espera de jugadores.";
@@ -761,5 +884,5 @@ async function salirDePartida() {
 
 selectGameForRoom(CATALOG_LIST[0].id);
 hydrateColorPickers();
-setColorPickerValue("crear-color", "white");
-setColorPickerValue("unirse-color", "white");
+setColorPickerValue("crear-color", "white", false);
+setColorPickerValue("unirse-color", "white", false);
