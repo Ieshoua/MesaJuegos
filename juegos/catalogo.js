@@ -117,15 +117,27 @@ window.MesaCatalogo = [
   //CATAN PERSONALIZADO
   {
     id: "catan_xd",
-    nombre: "Catan XD",
-    subtitulo: "Explorador, Navegantes y Sandbox",
-    descripcion: "Tablero hexagonal interactivo con peces animados, puertos, 8 formas de poblado/ciudad, cuadrícula personalizada y turnos sincronizados.",
-    minJugadores: 1,
-    maxJugadores: 12,
-    carpeta: "juegos/catan_xd",
-    js: "juegos/catan_xd/juego.js",
-    css: "juegos/catan_xd/estilo.css",
-    icono: "⬢",
-    etiquetas: ["Estrategia", "Tablero", "Multijugador"]
+    name: "Catan XD",
+    tagline: "Explorador, Navegantes y Sandbox",
+    minPlayers: 1,
+    maxPlayers: 12,
+    script: "juegos/catan_xd/juego.js",
+    style: "juegos/catan_xd/estilo.css",
+    cardCss: "juegos/catan_xd/tarjeta.css",
+    card: {
+      badge: "1–12 Jug.",
+      accent: "#e5b964",
+      accentSoft: "rgba(229, 185, 100, 0.18)",
+      icon: "⬢"
+    },
+    renderPreview: () => `
+      <div class="game-card-anim cx-preview" aria-hidden="true">
+        <svg viewBox="0 0 220 76" preserveAspectRatio="none" style="width:100%;height:76px;display:block;">
+          <polygon points="110,8 134,22 134,50 110,64 86,50 86,22" fill="#2e6f40" stroke="#e5b964" stroke-width="2"/>
+          <polygon points="78,24 102,38 102,66 78,80 54,66 54,38" fill="#e2b53e" stroke="#1f4e2c" stroke-width="1.5" opacity="0.9"/>
+          <polygon points="142,24 166,38 166,66 142,80 118,66 118,38" fill="#b85636" stroke="#1f4e2c" stroke-width="1.5" opacity="0.9"/>
+        </svg>
+      </div>
+    `
   }
 ];
