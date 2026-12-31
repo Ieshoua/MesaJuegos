@@ -881,7 +881,6 @@ async function salirDePartida() {
 
   showScreen("menu-screen");
 }
-
 selectGameForRoom(CATALOG_LIST[0].id);
 hydrateColorPickers();
 setColorPickerValue("crear-color", "white", false);
