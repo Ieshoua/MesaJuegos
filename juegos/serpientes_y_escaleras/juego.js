@@ -38,7 +38,7 @@ window.MesaGames.serpientes_y_escaleras = (() => {
     `
   };
 
-  const STEP_MS = 380;
+  const STEP_MS = 360;
   const LADDER_MS = 1900;
   const SNAKE_MS = 1900;
 
@@ -47,16 +47,22 @@ window.MesaGames.serpientes_y_escaleras = (() => {
   let roomData = null;
   let state = null;
   let initInFlight = false;
+
   let isAnimating = false;
-  let lastPlayedSeq = null;
+  let animQueue = [];
+  let lastQueuedKey = null;
   let animRaf = null;
   let animToken = 0;
+
   let visualPositions = {};
   let activeAnim = null;
+  let pendingStateAfterAnim = null;
 
   function clearAnim() {
     animToken += 1;
     isAnimating = false;
+    animQueue = [];
+    pendingStateAfterAnim = null;
     if (animRaf) {
       cancelAnimationFrame(animRaf);
       animRaf = null;
@@ -196,7 +202,6 @@ window.MesaGames.serpientes_y_escaleras = (() => {
     const order = state.turnOrder || [];
     const turnName = order[state.turnIndex % Math.max(order.length, 1)] || ctx.playerName;
     const activeRoll = state.liveRoll || null;
-    const isMyTurn = turnName === ctx.playerName && !state.winner && !activeRoll && !isAnimating;
 
     if (isAnimating) return;
 
@@ -210,6 +215,7 @@ window.MesaGames.serpientes_y_escaleras = (() => {
       return;
     }
 
+    const isMyTurn = turnName === ctx.playerName && !state.winner;
     window.MesaDado.configurarTurno({
       activeTurn: isMyTurn,
       color: getPlayerColor(turnName),
@@ -218,11 +224,17 @@ window.MesaGames.serpientes_y_escaleras = (() => {
     });
   }
 
-  function updateMoverDom() {
-    if (!ctx || !activeAnim) return;
+  function syncMoverDom() {
+    if (!ctx) return;
     const stage = ctx.container.querySelector(".se-board-stage");
     if (!stage) return;
+
     let el = stage.querySelector(".se-mover-pawn");
+    if (!activeAnim) {
+      if (el) el.remove();
+      return;
+    }
+
     if (!el) {
       el = document.createElement("div");
       el.className = "se-mover-pawn";
@@ -234,6 +246,7 @@ window.MesaGames.serpientes_y_escaleras = (() => {
       el.textContent = activeAnim.player.slice(0, 2).toUpperCase();
       stage.appendChild(el);
     }
+
     el.style.left = `${activeAnim.left}%`;
     el.style.top = `${activeAnim.top}%`;
     el.style.transform = `translate(-50%, -50%) rotate(${activeAnim.rotate}deg) scale(${activeAnim.scale})`;
@@ -256,19 +269,19 @@ window.MesaGames.serpientes_y_escaleras = (() => {
         const rawT = Math.min(1, (now - start) / duration);
         let left = a.left;
         let top = a.top;
-        let scale = 1.16;
+        let scale = 1.18;
         let rotate = 0;
 
         if (mode === "hop") {
           const ease = 1 - Math.pow(1 - rawT, 2);
           left = a.left + dx * ease;
           top = a.top + dy * ease - Math.sin(rawT * Math.PI) * 2.4;
-          scale = 1.14 + Math.sin(rawT * Math.PI) * 0.18;
+          scale = 1.15 + Math.sin(rawT * Math.PI) * 0.18;
         } else if (mode === "climb") {
           const rungs = 8;
           left = a.left + dx * rawT;
           top = a.top + dy * rawT - Math.max(0, Math.sin(rawT * Math.PI * rungs)) * 0.85;
-          scale = 1.24 + Math.sin(rawT * Math.PI) * 0.12;
+          scale = 1.25 + Math.sin(rawT * Math.PI) * 0.12;
           rotate = Math.sin(rawT * Math.PI * rungs) * 6;
         } else if (mode === "slide") {
           const t = rawT * rawT;
@@ -280,7 +293,7 @@ window.MesaGames.serpientes_y_escaleras = (() => {
         }
 
         activeAnim = { player, left, top, scale, rotate };
-        updateMoverDom();
+        syncMoverDom();
 
         if (rawT < 1) {
           animRaf = requestAnimationFrame(frame);
@@ -294,18 +307,23 @@ window.MesaGames.serpientes_y_escaleras = (() => {
     });
   }
 
-  async function playLiveRoll(roll) {
-    if (!roll || !ctx) return;
+  async function drainAnimQueue() {
+    if (isAnimating || !ctx) return;
+    const roll = animQueue.shift();
+    if (!roll) return;
+
     const myToken = ++animToken;
     isAnimating = true;
-    syncDiceState();
+    setStatus(`${roll.roller} está tirando el dado...`);
 
     const roller = roll.roller;
     const color = roll.color || getPlayerColor(roller);
     const steps = Array.isArray(roll.steps) ? roll.steps : [];
     const special = roll.special || null;
 
-    visualPositions = { ...(state?.positions || {}) };
+    // Mantener a todos los peones en su posición previa mientras gira el dado
+    visualPositions = { ...(state?.positions || visualPositions || {}) };
+    activeAnim = null;
     render();
 
     if (window.MesaDado) {
@@ -313,15 +331,16 @@ window.MesaGames.serpientes_y_escaleras = (() => {
         value: roll.dice || 1,
         color,
         caption: `${roller} sacó`,
-        duration: 1400,
-        holdMs: 1200
+        duration: 1300,
+        holdMs: 900
       });
     }
     if (myToken !== animToken || !ctx) return;
 
+    // Ocultar el peón estático de quien se mueve y mostrar el peón animado
     let cursor = roll.startPos || 1;
     const startPct = getCellPercent(cursor);
-    activeAnim = { player: roller, left: startPct.left, top: startPct.top, scale: 1.16, rotate: 0 };
+    activeAnim = { player: roller, left: startPct.left, top: startPct.top, scale: 1.18, rotate: 0 };
     render();
 
     for (const cell of steps) {
@@ -343,11 +362,12 @@ window.MesaGames.serpientes_y_escaleras = (() => {
     }
 
     if (myToken !== animToken || !ctx) return;
-    activeAnim = null;
-    isAnimating = false;
-    visualPositions = { ...(roll.nextPositions || state?.positions || {}) };
 
-    if (roller === ctx.playerName && state && state.liveRoll && state.liveRoll.seq === roll.seq) {
+    activeAnim = null;
+    visualPositions = { ...(visualPositions || {}), ...(roll.nextPositions || {}) };
+
+    // Solo el jugador que tiró consolida el turno y limpia liveRoll en Firebase
+    if (roller === ctx.playerName && state) {
       await ctx.roomRef.update({
         status: roll.winner ? "waiting" : "playing",
         serpientesState: {
@@ -361,13 +381,34 @@ window.MesaGames.serpientes_y_escaleras = (() => {
           lastMove: roll.note
         }
       });
-    } else {
-      render();
+    }
+
+    isAnimating = false;
+
+    if (pendingStateAfterAnim) {
+      state = pendingStateAfterAnim;
+      pendingStateAfterAnim = null;
+      visualPositions = { ...(state.positions || {}) };
+    }
+
+    render();
+
+    if (animQueue.length > 0) {
+      drainAnimQueue();
     }
   }
 
+  function enqueueRoll(roll) {
+    if (!roll || !roll.seq || !roll.roller) return;
+    const key = `${roll.roller}:${roll.seq}`;
+    if (key === lastQueuedKey) return;
+    lastQueuedKey = key;
+    animQueue.push(roll);
+    drainAnimQueue();
+  }
+
   async function handleRollDice() {
-    if (!ctx || !state || state.winner || state.liveRoll || isAnimating) return;
+    if (!ctx || !state || state.winner || state.liveRoll || isAnimating || animQueue.length > 0) return;
     const order = state.turnOrder || [];
     const currentTurnName = order[state.turnIndex % Math.max(order.length, 1)];
     if (currentTurnName !== ctx.playerName) {
@@ -431,9 +472,10 @@ window.MesaGames.serpientes_y_escaleras = (() => {
       note: winner ? `¡${ctx.playerName} ganó llegando a 100!` : note
     };
 
-    lastPlayedSeq = seq;
+    lastQueuedKey = `${ctx.playerName}:${seq}`;
     await ctx.roomRef.child("serpientesState/liveRoll").set(liveRoll);
-    playLiveRoll(liveRoll);
+    animQueue.push(liveRoll);
+    drainAnimQueue();
   }
 
   async function handleToggleExactFinish() {
@@ -449,6 +491,7 @@ window.MesaGames.serpientes_y_escaleras = (() => {
 
   async function handleRestart() {
     if (!ctx || !ctx.isAdmin || !roomData) return;
+    clearAnim();
     const playerNames = Object.keys(roomData.players || {});
     const exactFinish = state ? Boolean(state.exactFinish) : true;
     const fresh = { ...buildInitialState(playerNames), exactFinish };
@@ -498,18 +541,6 @@ window.MesaGames.serpientes_y_escaleras = (() => {
       }
     }
 
-    let moverHtml = "";
-    if (activeAnim) {
-      const color = getPlayerColor(activeAnim.player);
-      const bg = COLOR_HEX[color] || "#3b82f6";
-      const textColor = (color === "white" || color === "yellow") ? "#0f172a" : "#ffffff";
-      moverHtml = `
-        <div class="se-mover-pawn" style="left:${activeAnim.left}%;top:${activeAnim.top}%;transform:translate(-50%,-50%) rotate(${activeAnim.rotate}deg) scale(${activeAnim.scale});background:${bg};color:${textColor};">
-          ${activeAnim.player.slice(0, 2).toUpperCase()}
-        </div>
-      `;
-    }
-
     const scoreboard = order.map(name => {
       const bg = COLOR_HEX[getPlayerColor(name)] || "#3b82f6";
       return `
@@ -520,7 +551,7 @@ window.MesaGames.serpientes_y_escaleras = (() => {
       `;
     }).join("");
 
-    const boardContainer = ctx.container.querySelector(".se-panel");
+    let boardContainer = ctx.container.querySelector(".se-panel");
     if (!boardContainer) {
       ctx.container.innerHTML = `
         <div class="se-panel">
@@ -537,7 +568,6 @@ window.MesaGames.serpientes_y_escaleras = (() => {
               <div class="se-board-stage">
                 <div class="se-board">${cellsHtml}</div>
                 ${buildBoardOverlaySvg()}
-                ${moverHtml}
               </div>
             </div>
             <div class="se-side">
@@ -557,18 +587,28 @@ window.MesaGames.serpientes_y_escaleras = (() => {
       }
       ctx.container.querySelector("#btn-exacto")?.addEventListener("click", handleToggleExactFinish);
       ctx.container.querySelector("#btn-reiniciar-se")?.addEventListener("click", handleRestart);
+      boardContainer = ctx.container.querySelector(".se-panel");
     } else {
       boardContainer.querySelector(".se-last-dice").textContent = state.lastDice ?? "-";
       boardContainer.querySelector(".se-turn-label").innerHTML = `Turno: <strong>${state.winner ? `Ganó ${state.winner}` : turnName}</strong>`;
       boardContainer.querySelector(".se-scoreboard").innerHTML = scoreboard;
+
       const stage = boardContainer.querySelector(".se-board-stage");
       if (stage) {
-        stage.innerHTML = `<div class="se-board">${cellsHtml}</div>${buildBoardOverlaySvg()}${moverHtml}`;
+        let boardEl = stage.querySelector(".se-board");
+        let svgEl = stage.querySelector(".se-overlay-svg");
+        if (!boardEl || !svgEl) {
+          stage.innerHTML = `<div class="se-board">${cellsHtml}</div>${buildBoardOverlaySvg()}`;
+        } else {
+          boardEl.innerHTML = cellsHtml;
+        }
       }
+
       const exactBtn = boardContainer.querySelector("#btn-exacto");
       if (exactBtn) exactBtn.textContent = `100 exacto: ${state.exactFinish ? "ON" : "OFF"}`;
     }
 
+    syncMoverDom();
     syncDiceState();
     setStatus(state.liveRoll ? `${state.liveRoll.roller} está tirando el dado...` : (state.lastMove || "Esperando jugada."));
   }
@@ -576,9 +616,9 @@ window.MesaGames.serpientes_y_escaleras = (() => {
   function mount(context) {
     ctx = context;
     initInFlight = false;
-    isAnimating = false;
-    lastPlayedSeq = null;
+    lastQueuedKey = null;
     visualPositions = {};
+    clearAnim();
 
     roomListener = ctx.roomRef.on("value", async (snap) => {
       const data = snap.val();
@@ -595,25 +635,25 @@ window.MesaGames.serpientes_y_escaleras = (() => {
       const positions = { ...(raw.positions || {}) };
       players.forEach(p => { if (typeof positions[p] !== "number") positions[p] = 1; });
 
-      state = {
+      const nextState = {
         ...raw,
         turnOrder: Array.isArray(raw.turnOrder) && raw.turnOrder.length ? raw.turnOrder : players,
         positions
       };
 
-      const liveRoll = state.liveRoll;
-      if (liveRoll && liveRoll.seq && liveRoll.seq !== lastPlayedSeq && !isAnimating) {
-        lastPlayedSeq = liveRoll.seq;
-        playLiveRoll(liveRoll);
+      const liveRoll = nextState.liveRoll;
+      if (liveRoll && liveRoll.seq && liveRoll.roller) {
+        enqueueRoll(liveRoll);
+      }
+
+      if (isAnimating) {
+        pendingStateAfterAnim = nextState;
         return;
       }
 
-      if (!isAnimating) {
-        visualPositions = { ...positions };
-        render();
-      } else {
-        syncDiceState();
-      }
+      state = nextState;
+      visualPositions = { ...positions };
+      render();
     });
   }
 
@@ -627,8 +667,8 @@ window.MesaGames.serpientes_y_escaleras = (() => {
     roomData = null;
     state = null;
     visualPositions = {};
+    lastQueuedKey = null;
     initInFlight = false;
-    lastPlayedSeq = null;
     ctx = null;
   }
 
