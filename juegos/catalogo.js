@@ -113,5 +113,19 @@ window.MesaCatalogo = [
         </svg>
       </div>
     `
+  },
+  //CATAN PERSONALIZADO
+  {
+    id: "catan_xd",
+    nombre: "Catan XD",
+    subtitulo: "Explorador, Navegantes y Sandbox",
+    descripcion: "Tablero hexagonal interactivo con peces animados, puertos, 8 formas de poblado/ciudad, cuadrícula personalizada y turnos sincronizados.",
+    minJugadores: 1,
+    maxJugadores: 12,
+    carpeta: "juegos/catan_xd",
+    js: "juegos/catan_xd/juego.js",
+    css: "juegos/catan_xd/estilo.css",
+    icono: "⬢",
+    etiquetas: ["Estrategia", "Tablero", "Multijugador"]
   }
 ];
