@@ -1,3 +1,205 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: #1a1a2e;
+  color: #eee;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 20px;
+}
+
+.screen {
+  display: none;
+  width: 100%;
+  max-width: 980px;
+}
+
+.screen.active {
+  display: block;
+}
+
+.container {
+  background: #16213e;
+  border-radius: 16px;
+  padding: 32px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+  text-align: center;
+}
+
+h1 {
+  font-size: 2.2rem;
+  margin-bottom: 8px;
+  color: #e94560;
+}
+
+h2 {
+  margin-bottom: 24px;
+  color: #e94560;
+}
+
+.subtitle {
+  color: #a0a0b0;
+  margin-bottom: 32px;
+}
+
+.menu-buttons,
+.lobby-options,
+.form-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 280px;
+  margin: 0 auto;
+}
+
+.btn {
+  padding: 14px 24px;
+  border: none;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s, opacity 0.15s;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  opacity: 0.92;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: #e94560;
+  color: white;
+}
+
+.btn-secondary {
+  background: #0f3460;
+  color: white;
+}
+
+.btn-danger {
+  background: #c0392b;
+  color: white;
+}
+
+.btn-sm {
+  padding: 8px 16px;
+  font-size: 0.9rem;
+}
+
+/* Formularios */
+.form-container {
+  text-align: left;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.form-container label {
+  display: block;
+  margin: 16px 0 6px;
+  font-weight: 500;
+  color: #ccc;
+}
+
+.limit {
+  font-size: 0.8rem;
+  color: #888;
+  font-weight: 400;
+}
+
+.form-container input,
+.form-container select {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 2px solid #0f3460;
+  background: #0f3460;
+  color: white;
+  font-size: 1rem;
+}
+
+.form-container input:focus,
+.form-container select:focus {
+  outline: none;
+  border-color: #e94560;
+}
+
+.form-buttons {
+  margin-top: 28px;
+  flex-direction: row;
+  justify-content: center;
+  max-width: none;
+}
+
+.error {
+  color: #ff6b6b;
+  margin-top: 16px;
+  text-align: center;
+  min-height: 24px;
+}
+
+/* Pantalla de juego */
+.game-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #16213e;
+  padding: 16px 24px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.board-wrapper {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 20px;
+  width: 100%;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  width: min(90vw, 560px);
+  aspect-ratio: 1;
+  border: 4px solid #0f3460;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+}
+
+.game-info {
+  background: #16213e;
+  padding: 16px 24px;
+  border-radius: 12px;
+  text-align: center;
+  color: #ccc;
+}
+
+.status {
+  margin-top: 4px;
+  color: #2ecc71;
+  font-weight: 500;
+}
+
+/* Chat de sala */
 .chat-panel {
   background: #16213e;
   border: 1px solid #1e4b85;
@@ -70,4 +272,18 @@
   padding: 1px 6px;
   font-size: 0.75rem;
   margin-left: 6px;
+}
+
+@media (max-width: 500px) {
+  body {
+    padding: 10px;
+  }
+
+  .container {
+    padding: 20px;
+  }
+
+  h1 {
+    font-size: 1.6rem;
+  }
 }
