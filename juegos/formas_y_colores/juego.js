@@ -63,17 +63,39 @@ window.MesaGames.formas_y_colores = (() => {
   }
 
   function parseKey(k) {
-    const [r, c] = k.split(",").map(Number);
-    return { r, c };
+    const parts = String(k).split(",");
+    const r = Number(parts[0]);
+    const c = Number(parts[1]);
+    return {
+      r: Number.isFinite(r) ? r : 0,
+      c: Number.isFinite(c) ? c : 0
+    };
+  }
+
+  function normalizeBoard(rawBoard) {
+    if (!rawBoard || typeof rawBoard !== "object") {
+      return { "0,0": { shape: "circle", color: "red" } };
+    }
+    const clean = {};
+    Object.entries(rawBoard).forEach(([k, tile]) => {
+      if (tile && tile.shape && tile.color) {
+        clean[String(k)] = { shape: tile.shape, color: tile.color };
+      }
+    });
+    if (Object.keys(clean).length === 0) {
+      clean["0,0"] = { shape: "circle", color: "red" };
+    }
+    return clean;
   }
 
   function buildInitialState(playerNames) {
-    const deck = buildDeck(playerNames.length);
+    const names = playerNames.length ? playerNames : ["Jugador 1", "Jugador 2"];
+    const deck = buildDeck(names.length);
     const hands = {};
     const scores = {};
-    const handSize = playerNames.length <= 2 ? 5 : 6;
+    const handSize = names.length <= 2 ? 5 : 6;
 
-    playerNames.forEach(name => {
+    names.forEach(name => {
       hands[name] = deck.splice(0, handSize);
       scores[name] = 0;
     });
@@ -82,16 +104,16 @@ window.MesaGames.formas_y_colores = (() => {
     const board = { [coordKey(0, 0)]: firstTile };
 
     return {
-      turnOrder: playerNames,
+      turnOrder: names,
       turnIndex: 0,
-      playerCount: playerNames.length,
+      playerCount: names.length,
       assistEnabled: false,
       deck,
       hands,
       scores,
       board,
       winner: null,
-      lastMove: `Partida iniciada (${playerNames.length} jugadores · ${deck.length} en banco).`
+      lastMove: `Partida iniciada (${names.length} jugadores · ${deck.length} en banco).`
     };
   }
 
@@ -214,7 +236,12 @@ window.MesaGames.formas_y_colores = (() => {
       if (c < minC) minC = c;
       if (c > maxC) maxC = c;
     });
-    return { minR: minR - 1, maxR: maxR + 1, minC: minC - 1, maxC: maxC + 1 };
+    return {
+      minR: Math.max(-12, minR - 1),
+      maxR: Math.min(12, maxR + 1),
+      minC: Math.max(-12, minC - 1),
+      maxC: Math.min(12, maxC + 1)
+    };
   }
 
   async function placeTile(r, c) {
@@ -233,7 +260,8 @@ window.MesaGames.formas_y_colores = (() => {
     }
 
     const tile = hand[selectedHandIndex];
-    const check = canPlaceAt(state.board || {}, r, c, tile);
+    const board = normalizeBoard(state.board);
+    const check = canPlaceAt(board, r, c, tile);
     if (!check.ok) {
       setStatus(check.reason);
       return;
@@ -241,12 +269,12 @@ window.MesaGames.formas_y_colores = (() => {
 
     hand.splice(selectedHandIndex, 1);
     const deck = [...(state.deck || [])];
-    const targetHandSize = (order.length <= 2) ? 5 : 6;
+    const targetHandSize = order.length <= 2 ? 5 : 6;
     while (hand.length < targetHandSize && deck.length > 0) {
       hand.push(deck.pop());
     }
 
-    const board = { ...(state.board || {}), [coordKey(r, c)]: tile };
+    const nextBoard = { ...board, [coordKey(r, c)]: tile };
     const hands = { ...(state.hands || {}), [ctx.playerName]: hand };
     const scores = { ...(state.scores || {}) };
     scores[ctx.playerName] = (scores[ctx.playerName] || 0) + check.points;
@@ -260,7 +288,7 @@ window.MesaGames.formas_y_colores = (() => {
       status: winner ? "waiting" : "playing",
       formasState: {
         ...state,
-        board,
+        board: nextBoard,
         deck,
         hands,
         scores,
@@ -344,19 +372,19 @@ window.MesaGames.formas_y_colores = (() => {
   }
 
   function render() {
-    if (!ctx || !state) return;
+    if (!ctx || !ctx.container || !state) return;
     const order = state.turnOrder || Object.keys(roomData?.players || {});
     const turnName = order[state.turnIndex % Math.max(order.length, 1)] || ctx.playerName;
     const isMyTurn = turnName === ctx.playerName && !state.winner;
-    const board = state.board || {};
-    const myHand = state.hands?.[ctx.playerName] || [];
+    const board = normalizeBoard(state.board);
+    const myHand = Array.isArray(state.hands?.[ctx.playerName]) ? state.hands[ctx.playerName] : [];
     const assistEnabled = Boolean(state.assistEnabled);
     const selectedTile = assistEnabled && isMyTurn && selectedHandIndex !== null ? myHand[selectedHandIndex] : null;
     const bounds = getBounds(board);
     const cols = bounds.maxC - bounds.minC + 1;
 
     const scoreboard = order.map(name => `
-      <span class="fc-score ${name === turnName && !state.winner ? "is-active" : ""}">
+      <span class="fc-score ${name === turnName && !state.winner ? "is-active" : ""}" style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#1e293b;border:1px solid #334155;font-size:0.85rem;">
         ${name}: <strong>${state.scores?.[name] || 0}</strong>
       </span>
     `).join("");
@@ -366,6 +394,7 @@ window.MesaGames.formas_y_colores = (() => {
       for (let c = bounds.minC; c <= bounds.maxC; c++) {
         const tile = board[coordKey(r, c)];
         const valid = selectedTile ? canPlaceAt(board, r, c, selectedTile).ok : false;
+        const validStyle = valid ? "border-color:#22c55e;background:rgba(34,197,94,0.18);" : "";
         gridHtml += `
           <button
             type="button"
@@ -374,8 +403,9 @@ window.MesaGames.formas_y_colores = (() => {
             data-c="${c}"
             ${!isMyTurn || tile ? "disabled" : ""}
             title="(${r}, ${c})"
+            style="width:44px;height:44px;border-radius:8px;border:1px solid #334155;background:${tile ? "#1e293b" : "rgba(30,41,59,0.75)"};display:flex;align-items:center;justify-content:center;padding:4px;${validStyle}"
           >
-            ${tile ? `<svg viewBox="0 0 36 36" class="fc-svg">${renderShapeSvg(tile.shape, tile.color)}</svg>` : ""}
+            ${tile ? `<svg viewBox="0 0 36 36" class="fc-svg" style="width:100%;height:100%;display:block;">${renderShapeSvg(tile.shape, tile.color)}</svg>` : ""}
           </button>
         `;
       }
@@ -387,29 +417,30 @@ window.MesaGames.formas_y_colores = (() => {
         class="fc-hand-tile ${selectedHandIndex === idx ? "is-selected" : ""}"
         data-idx="${idx}"
         ${!isMyTurn ? "disabled" : ""}
+        style="width:52px;height:52px;border-radius:10px;border:2px solid ${selectedHandIndex === idx ? "#f59e0b" : "#334155"};background:#1e293b;padding:5px;"
       >
-        <svg viewBox="0 0 36 36" class="fc-svg">${renderShapeSvg(tile.shape, tile.color)}</svg>
+        <svg viewBox="0 0 36 36" class="fc-svg" style="width:100%;height:100%;display:block;">${renderShapeSvg(tile.shape, tile.color)}</svg>
       </button>
     `).join("");
 
     ctx.container.innerHTML = `
-      <div class="fc-panel">
-        <div class="fc-header">
+      <div class="fc-panel" style="background:#0f172a;border:1px solid #1e293b;border-radius:16px;padding:16px;color:#f8fafc;">
+        <div class="fc-header" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
           <div>
             <strong>Figuras y Colores</strong>
-            <span class="fc-muted"> · Banco: <strong>${(state.deck || []).length}</strong> fichas · Asistencia: <strong>${assistEnabled ? "ON" : "OFF"}</strong></span>
+            <span class="fc-muted" style="color:#94a3b8;"> · Banco: <strong>${(state.deck || []).length}</strong> fichas · Asistencia: <strong>${assistEnabled ? "ON" : "OFF"}</strong></span>
           </div>
           <div>Turno: <strong>${state.winner ? `Ganó ${state.winner}` : turnName}</strong></div>
         </div>
-        <div class="fc-scoreboard">${scoreboard}</div>
-        <div class="fc-board-wrap">
-          <div class="fc-board" style="grid-template-columns: repeat(${cols}, 44px);">
+        <div class="fc-scoreboard" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">${scoreboard}</div>
+        <div class="fc-board-wrap" style="background:#020617;padding:10px;border-radius:12px;overflow:auto;max-height:62vh;">
+          <div class="fc-board" style="display:grid;grid-template-columns:repeat(${cols},44px);gap:4px;width:max-content;min-width:100%;">
             ${gridHtml}
           </div>
         </div>
-        <div class="fc-footer">
-          <div class="fc-hand">${handHtml}</div>
-          <div class="fc-actions">
+        <div class="fc-footer" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;">
+          <div class="fc-hand" style="display:flex;flex-wrap:wrap;gap:8px;">${handHtml}</div>
+          <div class="fc-actions" style="display:flex;flex-wrap:wrap;gap:8px;">
             <button id="btn-comer-ficha" type="button" class="btn btn-secondary btn-sm" ${!isMyTurn ? "disabled" : ""}>Comer ficha</button>
             <button id="btn-pasar-turno" type="button" class="btn btn-secondary btn-sm" ${!isMyTurn ? "disabled" : ""}>Pasar turno</button>
             ${ctx.isAdmin ? `
@@ -462,7 +493,8 @@ window.MesaGames.formas_y_colores = (() => {
       const raw = data.formasState;
       state = {
         ...raw,
-        turnOrder: Array.isArray(raw.turnOrder) && raw.turnOrder.length ? raw.turnOrder : players
+        turnOrder: Array.isArray(raw.turnOrder) && raw.turnOrder.length ? raw.turnOrder : players,
+        board: normalizeBoard(raw.board)
       };
       render();
     });
