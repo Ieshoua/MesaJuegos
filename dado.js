@@ -1,13 +1,14 @@
 window.MesaDado = (() => {
   const PALETTES = {
-    white:  { bg: "#f8fafc", pip: "#0f172a" },
-    black:  { bg: "#1e293b", pip: "#f8fafc" },
-    red:    { bg: "#ef4444", pip: "#ffffff" },
-    blue:   { bg: "#3b82f6", pip: "#ffffff" },
-    green:  { bg: "#22c55e", pip: "#0f172a" },
-    yellow: { bg: "#eab308", pip: "#0f172a" },
-    purple: { bg: "#a855f7", pip: "#ffffff" },
-    orange: { bg: "#f97316", pip: "#ffffff" }
+    gray:   { bg: "#475569", pip: "#cbd5e1", ring: "#475569", glow: "none" },
+    white:  { bg: "#f8fafc", pip: "#0f172a", ring: "#f8fafc", glow: "0 0 22px rgba(248, 250, 252, 0.35)" },
+    black:  { bg: "#1e293b", pip: "#f8fafc", ring: "#94a3b8", glow: "0 0 22px rgba(148, 163, 184, 0.35)" },
+    red:    { bg: "#ef4444", pip: "#ffffff", ring: "#ef4444", glow: "0 0 24px rgba(239, 68, 68, 0.45)" },
+    blue:   { bg: "#3b82f6", pip: "#ffffff", ring: "#3b82f6", glow: "0 0 24px rgba(59, 130, 246, 0.45)" },
+    green:  { bg: "#22c55e", pip: "#0f172a", ring: "#22c55e", glow: "0 0 24px rgba(34, 197, 94, 0.45)" },
+    yellow: { bg: "#eab308", pip: "#0f172a", ring: "#eab308", glow: "0 0 24px rgba(234, 179, 8, 0.45)" },
+    purple: { bg: "#a855f7", pip: "#ffffff", ring: "#a855f7", glow: "0 0 24px rgba(168, 85, 247, 0.45)" },
+    orange: { bg: "#f97316", pip: "#ffffff", ring: "#f97316", glow: "0 0 24px rgba(249, 115, 22, 0.45)" }
   };
 
   const PIP_MAPS = {
@@ -28,14 +29,17 @@ window.MesaDado = (() => {
     2: [90, 0]
   };
 
-  let overlayEl = null;
+  let hostEl = null;
+  let boxEl = null;
   let sceneEl = null;
   let cubeEl = null;
   let labelEl = null;
-  let rollBtnEl = null;
+  let btnEl = null;
   let currentSpin = { x: 0, y: 0 };
   let activeTimer = null;
   let cancelPending = null;
+  let onRollCallback = null;
+  let isSpinning = false;
 
   function buildFaces() {
     const order = [1, 6, 3, 4, 5, 2];
@@ -50,48 +54,109 @@ window.MesaDado = (() => {
       .join("");
   }
 
-  function ensureDom() {
-    if (overlayEl) return;
-    overlayEl = document.createElement("div");
-    overlayEl.className = "mesa-dado-overlay";
-    overlayEl.innerHTML = `
-      <div class="mesa-dado-box">
-        <div class="mesa-dado-scene">
+  function resolvePalette(color, activeTurn) {
+    if (!activeTurn) return PALETTES.gray;
+    const key = String(color || "white").toLowerCase();
+    return PALETTES[key] || PALETTES.white;
+  }
+
+  function montar(container, { onRoll } = {}) {
+    desmontar();
+    hostEl = container;
+    onRollCallback = typeof onRoll === "function" ? onRoll : null;
+    if (!hostEl) return;
+
+    hostEl.innerHTML = `
+      <div class="mesa-dado-inline is-idle">
+        <div class="mesa-dado-scene is-disabled" aria-label="Dado 3D">
           <div class="mesa-dado-cube">${buildFaces()}</div>
         </div>
-        <div class="mesa-dado-label">Presiona el dado para girar</div>
-        <button type="button" class="mesa-dado-btn">Girar dado</button>
+        <div class="mesa-dado-label">Esperando turno...</div>
+        <button type="button" class="mesa-dado-btn" disabled>Tirar dado</button>
       </div>
     `;
-    document.body.appendChild(overlayEl);
-    sceneEl = overlayEl.querySelector(".mesa-dado-scene");
-    cubeEl = overlayEl.querySelector(".mesa-dado-cube");
-    labelEl = overlayEl.querySelector(".mesa-dado-label");
-    rollBtnEl = overlayEl.querySelector(".mesa-dado-btn");
+
+    boxEl = hostEl.querySelector(".mesa-dado-inline");
+    sceneEl = hostEl.querySelector(".mesa-dado-scene");
+    cubeEl = hostEl.querySelector(".mesa-dado-cube");
+    labelEl = hostEl.querySelector(".mesa-dado-label");
+    btnEl = hostEl.querySelector(".mesa-dado-btn");
+
+    const trigger = () => {
+      if (isSpinning || !onRollCallback) return;
+      onRollCallback();
+    };
+    sceneEl.onclick = trigger;
+    btnEl.onclick = trigger;
+
+    configurarTurno({ activeTurn: false, color: "gray", label: "Esperando turno...", disabled: true });
   }
 
-  function resolvePalette(color) {
-    if (!color) return PALETTES.white;
-    const key = String(color).toLowerCase();
-    if (PALETTES[key]) return PALETTES[key];
-    return { bg: color, pip: "#ffffff" };
+  function configurarTurno({ activeTurn = false, color = "white", label = "", disabled = true } = {}) {
+    if (!boxEl || !cubeEl || !labelEl || !btnEl || !sceneEl) return;
+    const palette = resolvePalette(color, activeTurn);
+
+    boxEl.classList.toggle("is-idle", !activeTurn);
+    boxEl.style.setProperty("--dado-ring", palette.ring);
+    boxEl.style.setProperty("--dado-glow", palette.glow);
+    cubeEl.style.setProperty("--dado-bg", palette.bg);
+    cubeEl.style.setProperty("--dado-pip", palette.pip);
+
+    if (label) labelEl.textContent = label;
+    const lock = disabled || isSpinning;
+    btnEl.disabled = lock;
+    sceneEl.classList.toggle("is-disabled", lock);
   }
 
-  function cerrar() {
+  function girar({ value = 1, color = "white", caption = "Resultado", duration = 1400, holdMs = 1500 } = {}) {
+    if (!cubeEl || !labelEl) return Promise.resolve(value);
+    cancelarGiro();
+
+    isSpinning = true;
+    configurarTurno({ activeTurn: true, color, label: "Girando...", disabled: true });
+
+    const safeValue = Math.min(6, Math.max(1, Number(value) || 1));
+    const [tx, ty] = FACE_ROTATIONS[safeValue];
+    currentSpin.x += 360 * 3;
+    currentSpin.y += 360 * 3;
+    const finalX = Math.round(currentSpin.x / 360) * 360 + tx;
+    const finalY = Math.round(currentSpin.y / 360) * 360 + ty;
+    currentSpin = { x: finalX, y: finalY };
+
+    cubeEl.style.transition = `transform ${duration}ms cubic-bezier(0.16, 1, 0.3, 1)`;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (cubeEl) cubeEl.style.transform = `rotateX(${finalX}deg) rotateY(${finalY}deg)`;
+      });
+    });
+
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (res) => {
+        if (done) return;
+        done = true;
+        isSpinning = false;
+        cancelPending = null;
+        resolve(res);
+      };
+      cancelPending = () => finish(null);
+
+      activeTimer = setTimeout(() => {
+        if (labelEl) labelEl.textContent = `${caption}: ${safeValue}`;
+        activeTimer = setTimeout(() => {
+          activeTimer = null;
+          finish(safeValue);
+        }, holdMs);
+      }, duration);
+    });
+  }
+
+  function cancelarGiro() {
     if (activeTimer) {
       clearTimeout(activeTimer);
       activeTimer = null;
     }
-    if (rollBtnEl) {
-      rollBtnEl.onclick = null;
-      rollBtnEl.disabled = false;
-    }
-    if (sceneEl) {
-      sceneEl.onclick = null;
-    }
-    if (overlayEl) {
-      overlayEl.classList.remove("is-open");
-    }
+    isSpinning = false;
     if (typeof cancelPending === "function") {
       const fn = cancelPending;
       cancelPending = null;
@@ -99,84 +164,15 @@ window.MesaDado = (() => {
     }
   }
 
-  function tirar({
-    value = 1,
-    color = "white",
-    caption = "Resultado",
-    duration = 1800,
-    holdMs = 5000,
-    requireClick = true
-  } = {}) {
-    ensureDom();
-    cerrar();
-
-    const safeValue = Math.min(6, Math.max(1, Number(value) || 1));
-    const palette = resolvePalette(color);
-
-    cubeEl.style.setProperty("--dado-bg", palette.bg);
-    cubeEl.style.setProperty("--dado-pip", palette.pip);
-    labelEl.textContent = requireClick
-      ? `${caption} · Presiona el dado para iniciar`
-      : caption;
-
-    overlayEl.classList.add("is-open");
-
-    return new Promise((resolve) => {
-      let started = false;
-      let finished = false;
-
-      const finish = (res) => {
-        if (finished) return;
-        finished = true;
-        cancelPending = null;
-        resolve(res);
-      };
-
-      cancelPending = () => finish(null);
-
-      const startSpin = () => {
-        if (started || finished) return;
-        started = true;
-        rollBtnEl.onclick = null;
-        sceneEl.onclick = null;
-        rollBtnEl.disabled = true;
-        labelEl.textContent = "Girando...";
-
-        const [tx, ty] = FACE_ROTATIONS[safeValue];
-        currentSpin.x += 360 * 4;
-        currentSpin.y += 360 * 4;
-
-        const finalX = Math.round(currentSpin.x / 360) * 360 + tx;
-        const finalY = Math.round(currentSpin.y / 360) * 360 + ty;
-        currentSpin = { x: finalX, y: finalY };
-
-        cubeEl.style.transition = `transform ${duration}ms cubic-bezier(0.16, 1, 0.3, 1)`;
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            cubeEl.style.transform = `rotateX(${finalX}deg) rotateY(${finalY}deg)`;
-          });
-        });
-
-        activeTimer = setTimeout(() => {
-          labelEl.textContent = `${caption}: ${safeValue}`;
-          activeTimer = setTimeout(() => {
-            activeTimer = null;
-            if (overlayEl) overlayEl.classList.remove("is-open");
-            rollBtnEl.disabled = false;
-            finish(safeValue);
-          }, holdMs);
-        }, duration);
-      };
-
-      rollBtnEl.disabled = false;
-      rollBtnEl.onclick = startSpin;
-      sceneEl.onclick = startSpin;
-
-      if (!requireClick) {
-        startSpin();
-      }
-    });
+  function cerrar() {
+    cancelarGiro();
   }
 
-  return { tirar, cerrar, palettes: Object.keys(PALETTES) };
+  function desmontar() {
+    cancelarGiro();
+    onRollCallback = null;
+    hostEl = boxEl = sceneEl = cubeEl = labelEl = btnEl = null;
+  }
+
+  return { montar, configurarTurno, girar, cerrar, desmontar, palettes: Object.keys(PALETTES) };
 })();

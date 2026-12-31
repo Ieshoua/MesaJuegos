@@ -315,6 +315,20 @@
 
     <div class="board-wrapper"></div>
     <div class="game-info"></div>
+    <aside id="room-chat-panel" class="chat-panel hidden" aria-label="Chat de sala">
+      <div class="chat-header">
+        <strong>Chat de sala</strong>
+        <button id="btn-toggle-chat" type="button" class="btn btn-secondary btn-sm">Minimizar</button>
+      </div>
+      <div id="chat-messages" class="chat-messages"></div>
+      <form id="form-chat" class="chat-form">
+        <input id="chat-input" type="text" maxlength="180" placeholder="Escribe un mensaje..." autocomplete="off">
+        <button type="submit" class="btn btn-primary btn-sm">Enviar</button>
+      </form>
+    </aside>
+    <button id="btn-abrir-chat" type="button" class="btn btn-secondary btn-sm chat-fab hidden">
+      Chat <span id="chat-badge" class="chat-badge hidden">0</span>
+    </button>
   </div>
 
   <!-- Firebase SDK -->

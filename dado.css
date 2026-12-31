@@ -1,50 +1,41 @@
-.mesa-dado-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(2, 6, 23, 0.76);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 9999;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.22s ease;
-}
-
-.mesa-dado-overlay.is-open {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.mesa-dado-box {
-  background: #0f172a;
-  border: 1px solid #1e293b;
-  border-radius: 14px;
-  padding: 26px 34px;
+.mesa-dado-inline {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #0b1324;
+  border: 2px solid var(--dado-ring, #475569);
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.7), var(--dado-glow, none);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease;
+}
+
+.mesa-dado-inline.is-idle {
+  opacity: 0.88;
 }
 
 .mesa-dado-scene {
-  width: 104px;
-  height: 104px;
+  width: 96px;
+  height: 96px;
   perspective: 520px;
   cursor: pointer;
+  touch-action: manipulation;
+}
+
+.mesa-dado-scene.is-disabled {
+  cursor: not-allowed;
 }
 
 .mesa-dado-cube {
-  --dado-bg: #f8fafc;
-  --dado-pip: #0f172a;
-  --dado-border: rgba(15, 23, 42, 0.24);
+  --dado-bg: #475569;
+  --dado-pip: #cbd5e1;
+  --dado-border: rgba(15, 23, 42, 0.35);
   width: 100%;
   height: 100%;
   position: relative;
   transform-style: preserve-3d;
-  transition: transform 1.6s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 1.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .mesa-dado-face {
@@ -56,13 +47,13 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
-  padding: 14px;
+  padding: 12px;
   backface-visibility: visible;
 }
 
 .mesa-dado-pip {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: var(--dado-pip);
   align-self: center;
@@ -74,22 +65,24 @@
   opacity: 1;
 }
 
-.face-1 { transform: translateZ(52px); }
-.face-6 { transform: rotateY(180deg) translateZ(52px); }
-.face-3 { transform: rotateY(90deg) translateZ(52px); }
-.face-4 { transform: rotateY(-90deg) translateZ(52px); }
-.face-5 { transform: rotateX(90deg) translateZ(52px); }
-.face-2 { transform: rotateX(-90deg) translateZ(52px); }
+/* Caras exactas para cubo de 96px (mitad = 48px) */
+.face-1 { transform: translateZ(48px); }
+.face-6 { transform: rotateY(180deg) translateZ(48px); }
+.face-3 { transform: rotateY(90deg) translateZ(48px); }
+.face-4 { transform: rotateY(-90deg) translateZ(48px); }
+.face-5 { transform: rotateX(90deg) translateZ(48px); }
+.face-2 { transform: rotateX(-90deg) translateZ(48px); }
 
 .mesa-dado-label {
-  font-size: 0.95rem;
+  font-size: 0.85rem;
   color: #cbd5e1;
   font-weight: 600;
   text-align: center;
+  max-width: 220px;
 }
 
 .mesa-dado-btn {
-  padding: 10px 20px;
+  padding: 9px 18px;
   border: none;
   border-radius: 10px;
   background: #e94560;
@@ -99,7 +92,8 @@
 }
 
 .mesa-dado-btn:disabled {
-  opacity: 0.5;
+  background: #334155;
+  color: #94a3b8;
   cursor: not-allowed;
 }
 
