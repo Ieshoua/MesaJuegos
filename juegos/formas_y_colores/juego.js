@@ -130,33 +130,33 @@ window.MesaGames.formas_y_colores = (() => {
     }
   }
 
+  // Recolecta la línea continua completa en un eje (horizontal: dr=0,dc=1 | vertical: dr=1,dc=0)
   function collectLine(board, r, c, dr, dc) {
     const tiles = [];
-    let cr = r + dr;
-    let cc = c + dc;
-    const backward = [];
-    while (board[coordKey(cr, cc)]) {
-      backward.push(board[coordKey(cr, cc)]);
-      cr += dr;
-      cc += dc;
+    const origin = board[coordKey(r, c)];
+    if (!origin) return tiles;
+
+    // Retroceder hasta el inicio de la racha continua
+    let sr = r;
+    let sc = c;
+    while (board[coordKey(sr - dr, sc - dc)]) {
+      sr -= dr;
+      sc -= dc;
     }
-    backward.reverse();
-    tiles.push(...backward);
 
-    if (board[coordKey(r, c)]) tiles.push(board[coordKey(r, c)]);
-
-    cr = r - dr;
-    cc = c - dc;
+    // Avanzar hasta el final de la racha continua
+    let cr = sr;
+    let cc = sc;
     while (board[coordKey(cr, cc)]) {
       tiles.push(board[coordKey(cr, cc)]);
-      cr -= dr;
-      cc -= dc;
+      cr += dr;
+      cc += dc;
     }
     return tiles;
   }
 
   function isValidLine(line) {
-    if (line.length <= 1) return true;
+    if (!Array.isArray(line) || line.length <= 1) return true;
     if (line.length > 6) return false;
 
     const shapes = line.map(t => t.shape);
@@ -164,6 +164,9 @@ window.MesaGames.formas_y_colores = (() => {
     const uniqueShapes = new Set(shapes);
     const uniqueColors = new Set(colors);
 
+    // Regla estricta:
+    // - Misma forma => todos los colores distintos
+    // - Mismo color => todas las formas distintas
     const sameShapeAllDiffColor = uniqueShapes.size === 1 && uniqueColors.size === line.length;
     const sameColorAllDiffShape = uniqueColors.size === 1 && uniqueShapes.size === line.length;
 
@@ -172,29 +175,30 @@ window.MesaGames.formas_y_colores = (() => {
 
   function canPlaceAt(board, r, c, tile) {
     const key = coordKey(r, c);
+    if (!tile || !tile.shape || !tile.color) return { ok: false, reason: "Ficha inválida." };
     if (board[key]) return { ok: false, reason: "Casilla ocupada." };
 
     const keys = Object.keys(board);
     if (keys.length > 0) {
       const hasNeighbor =
-        board[coordKey(r - 1, c)] ||
-        board[coordKey(r + 1, c)] ||
-        board[coordKey(r, c - 1)] ||
-        board[coordKey(r, c + 1)];
+        Boolean(board[coordKey(r - 1, c)]) ||
+        Boolean(board[coordKey(r + 1, c)]) ||
+        Boolean(board[coordKey(r, c - 1)]) ||
+        Boolean(board[coordKey(r, c + 1)]);
       if (!hasNeighbor) {
         return { ok: false, reason: "Debe tocar al menos una ficha adyacente." };
       }
     }
 
-    const nextBoard = { ...board, [key]: tile };
+    const nextBoard = { ...board, [key]: { shape: tile.shape, color: tile.color } };
     const rowLine = collectLine(nextBoard, r, c, 0, 1);
     const colLine = collectLine(nextBoard, r, c, 1, 0);
 
     if (!isValidLine(rowLine)) {
-      return { ok: false, reason: "La fila incumple la regla (misma figura o mismo color, sin repetir)." };
+      return { ok: false, reason: "Fila inválida: debe ser mismo color (figuras distintas) o misma figura (colores distintos)." };
     }
     if (!isValidLine(colLine)) {
-      return { ok: false, reason: "La columna incumple la regla (misma figura o mismo color, sin repetir)." };
+      return { ok: false, reason: "Columna inválida: debe ser mismo color (figuras distintas) o misma figura (colores distintos)." };
     }
 
     let points = 0;
@@ -509,7 +513,6 @@ window.MesaGames.formas_y_colores = (() => {
     initInFlight = false;
     ctx = null;
   }
-  
 
   return { mount, destroy };
 })();
