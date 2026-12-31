@@ -1,0 +1,31 @@
+.game-card-formas_y_colores {
+  background: linear-gradient(160deg, #0f172a 0%, #082f49 100%);
+}
+
+.formas-mini-row {
+  display: grid;
+  grid-template-columns: repeat(4, 24px);
+  gap: 6px;
+}
+
+.f-pop {
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+  animation: formaFade 4.8s ease-in-out infinite;
+}
+
+.f1 { animation-delay: 0s; }
+.f2 { animation-delay: 0.4s; }
+.f3 { animation-delay: 0.8s; }
+.f4 { animation-delay: 1.2s; }
+.f5 { animation-delay: 1.6s; }
+.f6 { animation-delay: 2s; }
+.f7 { animation-delay: 2.4s; }
+.f8 { animation-delay: 2.8s; }
+
+@keyframes formaFade {
+  0%, 100% { opacity: 0; transform: scale(0.6); }
+  20%, 50% { opacity: 1; transform: scale(1); }
+  70% { opacity: 0; transform: scale(0.6); }
+}

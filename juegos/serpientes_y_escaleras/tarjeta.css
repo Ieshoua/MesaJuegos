@@ -1,0 +1,59 @@
+.game-card-serpientes_y_escaleras {
+  background: linear-gradient(160deg, #0f172a 0%, #451a03 100%);
+}
+
+.se-card-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.se-snake-body,
+.se-snake-pattern,
+.se-snake-head {
+  animation: snakeSlither 4.8s ease-in-out infinite;
+}
+
+.se-snake-pattern {
+  animation: snakeSlither 4.8s ease-in-out infinite, snakeStripes 1.1s linear infinite;
+}
+
+.se-ladder-group {
+  animation: ladderClimb 4.8s ease-in-out infinite;
+}
+
+@keyframes snakeSlither {
+  0% {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+  15%, 42% {
+    opacity: 1;
+    transform: translateY(0px);
+  }
+  58%, 100% {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@keyframes snakeStripes {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+
+@keyframes ladderClimb {
+  0%, 45% {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  60%, 88% {
+    opacity: 1;
+    transform: translateY(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+}

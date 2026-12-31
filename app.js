@@ -12,32 +12,45 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 
+// ====================== CATÁLOGO DESDE juegos/catalogo.js ======================
+const CATALOG_LIST = Array.isArray(window.MesaCatalogo) && window.MesaCatalogo.length
+  ? window.MesaCatalogo
+  : [
+      {
+        id: "formas_y_colores",
+        name: "Formas y Colores",
+        tagline: "128 fichas, filas y columnas por atributo",
+        minPlayers: 2,
+        maxPlayers: 8,
+        script: "juegos/formas_y_colores/juego.js",
+        style: "juegos/formas_y_colores/estilo.css",
+        cardCss: "juegos/formas_y_colores/tarjeta.css"
+      }
+    ];
+
+const GAMES_CATALOG = Object.fromEntries(CATALOG_LIST.map(g => [g.id, g]));
+
 // ====================== ESTADO GLOBAL ======================
 let currentRoom = null;
 let currentPlayer = null;
 let currentColor = null;
 let playerPassword = null;
-let boardState = {};          // { "r-c": { name, color } }
-let selectedSquare = null;    // { r, c } o null
+let currentGameKey = CATALOG_LIST[0].id;
 let roomRef = null;
-let playersRef = null;
+let roomWatchListener = null;
+let roomsListRef = null;
+let activeGameModule = null;
+let activeGameStyleEl = null;
 
 // ====================== UTILIDADES ======================
 function isValidAscii(str) {
-  // Solo caracteres ASCII imprimibles (32-126)
   return /^[\x20-\x7E]*$/.test(str);
 }
 
 function validateInput(str, fieldName) {
-  if (!str || str.length === 0) {
-    return `${fieldName} no puede estar vacío`;
-  }
-  if (str.length > 14) {
-    return `${fieldName} máximo 14 caracteres`;
-  }
-  if (!isValidAscii(str)) {
-    return `${fieldName} solo permite caracteres ASCII`;
-  }
+  if (!str || str.length === 0) return `${fieldName} no puede estar vacío`;
+  if (str.length > 14) return `${fieldName} máximo 14 caracteres`;
+  if (!isValidAscii(str)) return `${fieldName} solo permite caracteres ASCII`;
   return null;
 }
 
@@ -47,63 +60,390 @@ function showScreen(id) {
 }
 
 function clearErrors() {
-  document.getElementById("crear-error").textContent = "";
-  document.getElementById("unirse-error").textContent = "";
+  const crearErr = document.getElementById("crear-error");
+  const unirseErr = document.getElementById("unirse-error");
+  if (crearErr) crearErr.textContent = "";
+  if (unirseErr) unirseErr.textContent = "";
+}
+
+function setJoinError(msg) {
+  const el = document.getElementById("unirse-error");
+  if (el) el.textContent = msg || "";
+}
+
+function sessionKey(room) {
+  return `mesajuego_sesion_${room}`;
+}
+
+function saveSession(room, player, color, pass) {
+  localStorage.setItem(sessionKey(room), JSON.stringify({ player, color, pass }));
+}
+
+function loadSession(room) {
+  try {
+    return JSON.parse(localStorage.getItem(sessionKey(room)) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function clearSession(room) {
+  localStorage.removeItem(sessionKey(room));
+}
+
+function loadStylesheetOnce(href, attr = "data-game-css") {
+  if (!href) return;
+  if (document.querySelector(`link[${attr}="${href}"]`)) return;
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = href;
+  link.setAttribute(attr, href);
+  document.head.appendChild(link);
+}
+
+function setActiveGameStylesheet(href) {
+  clearActiveGameStylesheet();
+  if (!href) return;
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = href;
+  link.dataset.activeGameStyle = "1";
+  document.head.appendChild(link);
+  activeGameStyleEl = link;
+}
+
+function clearActiveGameStylesheet() {
+  if (activeGameStyleEl && activeGameStyleEl.parentNode) {
+    activeGameStyleEl.parentNode.removeChild(activeGameStyleEl);
+  }
+  activeGameStyleEl = null;
+}
+
+function loadScriptOnce(src) {
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[data-game-src="${src}"]`);
+    if (existing) {
+      resolve();
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = src;
+    script.dataset.gameSrc = src;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error(`No se pudo cargar ${src}`));
+    document.body.appendChild(script);
+  });
+}
+
+// ====================== SELECTOR DE COLOR (CÍRCULOS) ======================
+const COLOR_SWATCHES = [
+  { value: "white",  label: "Blanco",   hex: "#f8fafc" },
+  { value: "black",  label: "Negro",    hex: "#1e293b" },
+  { value: "red",    label: "Rojo",     hex: "#ef4444" },
+  { value: "blue",   label: "Azul",     hex: "#3b82f6" },
+  { value: "green",  label: "Verde",    hex: "#22c55e" },
+  { value: "yellow", label: "Amarillo", hex: "#eab308" },
+  { value: "purple", label: "Morado",   hex: "#a855f7" },
+  { value: "orange", label: "Naranja",  hex: "#f97316" }
+];
+
+function hydrateColorPickers() {
+  document.querySelectorAll(".color-picker-dots").forEach((group) => {
+    const targetId = group.dataset.target;
+    if (!targetId) return;
+    const input = document.getElementById(targetId);
+    const currentVal = (input && input.value) || "white";
+
+    group.innerHTML = COLOR_SWATCHES.map(
+      (c) => `
+        <button
+          type="button"
+          class="color-dot ${c.value === currentVal ? "is-selected" : ""}"
+          data-color="${c.value}"
+          title="${c.label}"
+          aria-label="${c.label}"
+          aria-pressed="${c.value === currentVal ? "true" : "false"}"
+          style="background:${c.hex};"
+        ></button>
+      `
+    ).join("");
+  });
+}
+
+function setColorPickerValue(inputId, color, animate = true) {
+  const valid = COLOR_SWATCHES.some(c => c.value === color) ? color : "white";
+  const input = document.getElementById(inputId);
+  if (input) input.value = valid;
+
+  const group = document.querySelector(`.color-picker-dots[data-target="${inputId}"]`);
+  if (!group) return;
+  if (!group.querySelector(".color-dot")) hydrateColorPickers();
+
+  group.querySelectorAll(".color-dot").forEach((dot) => {
+    const active = dot.dataset.color === valid;
+    dot.classList.remove("is-selected");
+    dot.setAttribute("aria-pressed", active ? "true" : "false");
+    if (active) {
+      if (animate) void dot.offsetWidth; // reinicia colorDotPop
+      dot.classList.add("is-selected");
+    }
+  });
+}
+
+// Delegación global: funciona aunque se muestre/oculte #join-form-box
+document.addEventListener("click", (e) => {
+  const dot = e.target.closest(".color-picker-dots .color-dot");
+  if (!dot) return;
+  const group = dot.closest(".color-picker-dots");
+  const targetId = group && group.dataset.target;
+  if (!targetId) return;
+  e.preventDefault();
+  setColorPickerValue(targetId, dot.dataset.color, true);
+});
+
+// ====================== PREVIEW DE TARJETAS (DESDE CATÁLOGO) ======================
+function getGamePreviewMarkup(game) {
+  if (!game) return "";
+  if (typeof game.renderPreview === "function") return game.renderPreview(game);
+  if (typeof game.previewHtml === "string") return game.previewHtml;
+  if (window.MesaCardPreviews && typeof window.MesaCardPreviews[game.id] === "function") {
+    return window.MesaCardPreviews[game.id](game);
+  }
+  return "";
+}
+
+// ====================== TARJETAS DE JUEGOS ======================
+function selectGameForRoom(gameId) {
+  const cfg = GAMES_CATALOG[gameId] || CATALOG_LIST[0];
+  document.getElementById("crear-juego").value = cfg.id;
+  document.getElementById("crear-juego-nombre").textContent = cfg.name;
+  document.getElementById("crear-juego-meta").textContent =
+    cfg.minPlayers === cfg.maxPlayers
+      ? `${cfg.maxPlayers} jugadores`
+      : `${cfg.minPlayers} a ${cfg.maxPlayers} jugadores`;
+
+  const selectMax = document.getElementById("crear-max-jugadores");
+  selectMax.innerHTML = "";
+  for (let n = cfg.minPlayers; n <= cfg.maxPlayers; n++) {
+    const opt = document.createElement("option");
+    opt.value = n;
+    opt.textContent = `${n} jugadores`;
+    selectMax.appendChild(opt);
+  }
+  selectMax.value = cfg.maxPlayers;
+}
+
+function buildGameCardElement(game, selectedId, onClick) {
+  loadStylesheetOnce(game.cardCss, "data-card-css");
+  const cardCfg = game.card || {};
+  const accent = cardCfg.accent || "#38bdf8";
+  const soft = cardCfg.accentSoft || "rgba(56, 189, 248, 0.18)";
+
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = `game-pick-card game-card-${game.id}`;
+  card.style.setProperty("--game-accent", accent);
+  card.style.setProperty("--game-soft", soft);
+  if (game.id === selectedId) {
+    card.style.boxShadow = `0 0 0 2px ${accent}`;
+  }
+
+  card.innerHTML = `
+    <div class="game-pick-top">
+      <span class="game-pick-icon">${cardCfg.icon || "🎲"}</span>
+      <span class="game-pick-badge">${cardCfg.badge || "Mesa"}</span>
+    </div>
+    ${getGamePreviewMarkup(game)}
+    <div class="game-pick-title">${game.name}</div>
+    <div class="game-pick-desc">${game.tagline || "Juego multijugador por turnos."}</div>
+    <div class="game-pick-players">${game.minPlayers}–${game.maxPlayers} jugadores</div>
+  `;
+
+  if (typeof onClick === "function") {
+    card.addEventListener("click", onClick);
+  }
+  return card;
+}
+
+function renderGamePickerCards() {
+  const grid = document.getElementById("game-cards-grid");
+  if (!grid) return;
+  const currentId = document.getElementById("crear-juego").value;
+  grid.innerHTML = "";
+
+  CATALOG_LIST.forEach((game) => {
+    const card = buildGameCardElement(game, currentId, () => {
+      selectGameForRoom(game.id);
+      showScreen("crear-screen");
+    });
+    grid.appendChild(card);
+  });
+}
+
+function renderBiblioteca() {
+  const grid = document.getElementById("biblioteca-grid");
+  if (!grid) return;
+  grid.innerHTML = "";
+
+  CATALOG_LIST.forEach((game) => {
+    const card = buildGameCardElement(game, null, () => {
+      selectGameForRoom(game.id);
+      showScreen("crear-screen");
+    });
+    grid.appendChild(card);
+  });
 }
 
 // ====================== NAVEGACIÓN ======================
-document.getElementById("btn-jugar").addEventListener("click", () => {
-  showScreen("lobby-screen");
-});
-
+document.getElementById("btn-jugar").addEventListener("click", () => showScreen("lobby-screen"));
 document.getElementById("btn-biblioteca").addEventListener("click", () => {
+  renderBiblioteca();
   showScreen("biblioteca-screen");
 });
-
-document.getElementById("btn-volver-menu").addEventListener("click", () => {
-  showScreen("menu-screen");
-});
-
-document.getElementById("btn-volver-lobby").addEventListener("click", () => {
-  showScreen("menu-screen");
-});
+document.getElementById("btn-volver-menu").addEventListener("click", () => showScreen("menu-screen"));
+document.getElementById("btn-volver-lobby").addEventListener("click", () => showScreen("menu-screen"));
 
 document.getElementById("btn-crear").addEventListener("click", () => {
   clearErrors();
+  const currentId = document.getElementById("crear-juego").value || CATALOG_LIST[0].id;
+  selectGameForRoom(currentId);
+  hydrateColorPickers();
+  setColorPickerValue("crear-color", document.getElementById("crear-color").value || "white");
   showScreen("crear-screen");
 });
 
-document.getElementById("btn-unirse").addEventListener("click", () => {
-  clearErrors();
-  showScreen("unirse-screen");
+document.getElementById("btn-abrir-selector-juego").addEventListener("click", () => {
+  renderGamePickerCards();
+  showScreen("selector-juego-screen");
 });
 
-document.getElementById("btn-cancelar-crear").addEventListener("click", () => {
-  showScreen("lobby-screen");
-});
+document.getElementById("btn-volver-crear").addEventListener("click", () => showScreen("crear-screen"));
+document.getElementById("btn-cancelar-crear").addEventListener("click", () => showScreen("lobby-screen"));
 
 document.getElementById("btn-cancelar-unirse").addEventListener("click", () => {
+  if (roomsListRef) {
+    roomsListRef.off();
+    roomsListRef = null;
+  }
   showScreen("lobby-screen");
+});
+
+document.getElementById("btn-cerrar-join-box").addEventListener("click", () => {
+  document.getElementById("join-form-box").classList.add("hidden");
+  document.querySelectorAll(".room-card").forEach(c => c.classList.remove("selected"));
+  setJoinError("");
 });
 
 document.getElementById("btn-salir").addEventListener("click", salirDePartida);
+
+// ====================== TARJETAS DE SALAS (UNIRSE) ======================
+document.getElementById("btn-unirse").addEventListener("click", () => {
+  clearErrors();
+  const joinBox = document.getElementById("join-form-box");
+  joinBox.classList.add("hidden");
+  hydrateColorPickers();
+  showScreen("unirse-screen");
+
+  const listEl = document.getElementById("rooms-list");
+  const emptyEl = document.getElementById("rooms-empty");
+
+  if (roomsListRef) roomsListRef.off();
+  roomsListRef = db.ref("rooms");
+
+  roomsListRef.on("value", (snap) => {
+    const rooms = snap.val() || {};
+    const roomIds = Object.keys(rooms);
+    listEl.innerHTML = "";
+
+    if (roomIds.length === 0) {
+      emptyEl.textContent = "No hay partidas creadas todavía.";
+      return;
+    }
+
+    emptyEl.textContent = "Selecciona una partida para entrar:";
+
+    roomIds.forEach((roomId) => {
+      const room = rooms[roomId] || {};
+      const players = room.players || {};
+      const names = Object.keys(players);
+      const gameKey = room.game || CATALOG_LIST[0].id;
+      const gameCfg = GAMES_CATALOG[gameKey] || CATALOG_LIST[0];
+      const gameName = room.gameName || gameCfg.name;
+      const maxPlayers = room.maxPlayers || gameCfg.maxPlayers;
+      const isPlaying = room.status === "playing" || Boolean(room.matchStarted);
+      const isFull = names.length >= maxPlayers;
+
+      const card = document.createElement("div");
+      card.className = "room-card";
+      if (document.getElementById("unirse-sala").value === roomId) {
+        card.classList.add("selected");
+      }
+
+      card.innerHTML = `
+        <div class="room-card-title">${roomId}</div>
+        <div class="room-card-game">${gameName}</div>
+        <div class="room-card-footer">
+          <span>${names.length}/${maxPlayers}</span>
+          <span class="led-badge">
+            <span class="led ${isPlaying ? "playing" : "waiting"}"></span>
+            ${isPlaying ? "Jugando" : "En espera"}
+          </span>
+        </div>
+      `;
+
+      card.addEventListener("click", () => {
+        document.querySelectorAll(".room-card").forEach(c => c.classList.remove("selected"));
+        card.classList.add("selected");
+
+        const salaInput = document.getElementById("unirse-sala");
+        salaInput.value = roomId;
+        document.getElementById("selected-room-name").textContent = roomId;
+        document.getElementById("taken-names-list").innerHTML = names.length
+          ? names.map(n => `<span>${n}</span>`).join("")
+          : "Ninguno";
+
+        hydrateColorPickers();
+        const saved = loadSession(roomId);
+        if (saved && players[saved.player] && players[saved.player].password === saved.pass) {
+          document.getElementById("unirse-nombre").value = saved.player;
+          document.getElementById("unirse-nombre-pass").value = saved.pass;
+          setColorPickerValue("unirse-color", saved.color || "white");
+        } else {
+          setColorPickerValue("unirse-color", document.getElementById("unirse-color").value || "white");
+        }
+
+        joinBox.classList.remove("hidden");
+        setJoinError(isFull ? "Esta sala está llena (puedes reentrar con tu nombre si ya estabas)." : "");
+      });
+
+      listEl.appendChild(card);
+    });
+  }, (err) => {
+    setJoinError("Error leyendo salas: " + err.message);
+  });
+});
 
 // ====================== CREAR PARTIDA ======================
 document.getElementById("form-crear").addEventListener("submit", async (e) => {
   e.preventDefault();
   clearErrors();
 
+  const gameKey = document.getElementById("crear-juego").value || CATALOG_LIST[0].id;
+  const gameCfg = GAMES_CATALOG[gameKey] || CATALOG_LIST[0];
+  const maxPlayers = parseInt(document.getElementById("crear-max-jugadores").value || gameCfg.maxPlayers, 10);
+
   const sala = document.getElementById("crear-sala").value.trim();
   const salaPass = document.getElementById("crear-sala-pass").value;
   const nombre = document.getElementById("crear-nombre").value.trim();
   const nombrePass = document.getElementById("crear-nombre-pass").value;
-  const color = document.getElementById("crear-color").value;
+  const color = document.getElementById("crear-color").value || "white";
 
-  // Validaciones
-  let err = validateInput(sala, "Nombre de sala") ||
-            validateInput(salaPass, "Contraseña de sala") ||
-            validateInput(nombre, "Nombre de jugador") ||
-            validateInput(nombrePass, "Contraseña de jugador");
+  const err =
+    validateInput(sala, "Nombre de sala") ||
+    validateInput(salaPass, "Contraseña de sala") ||
+    validateInput(nombre, "Nombre de jugador") ||
+    validateInput(nombrePass, "Contraseña de jugador");
+
   if (err) {
     document.getElementById("crear-error").textContent = err;
     return;
@@ -116,25 +456,29 @@ document.getElementById("form-crear").addEventListener("submit", async (e) => {
       return;
     }
 
-    // Crear la sala
-    await db.ref("rooms/" + sala).set({
+    const initialPayload = {
       password: salaPass,
+      admin: nombre,
+      game: gameKey,
+      gameName: gameCfg.name,
+      maxPlayers,
+      matchStarted: false,
+      status: "waiting",
       createdAt: Date.now(),
       players: {
-        [nombre]: {
-          password: nombrePass,
-          color: color,
-          position: null   // todavía no colocado
-        }
+        [nombre]: { password: nombrePass, color }
       }
-    });
+    };
 
-    // Entrar a la partida
+    await db.ref("rooms/" + sala).set(initialPayload);
+
     currentRoom = sala;
     currentPlayer = nombre;
     currentColor = color;
     playerPassword = nombrePass;
+    currentGameKey = gameKey;
 
+    saveSession(sala, nombre, color, nombrePass);
     iniciarPartida();
   } catch (error) {
     console.error(error);
@@ -147,176 +491,246 @@ document.getElementById("form-unirse").addEventListener("submit", async (e) => {
   e.preventDefault();
   clearErrors();
 
-  const sala = document.getElementById("unirse-sala").value.trim();
+  const salaEl = document.getElementById("unirse-sala");
+  const sala = ((salaEl && salaEl.value) || document.getElementById("selected-room-name")?.textContent || "").trim();
   const salaPass = document.getElementById("unirse-sala-pass").value;
-  const nombre = document.getElementById("unirse-nombre").value.trim();
+  const nombre = (document.getElementById("unirse-nombre").value || "").trim();
   const nombrePass = document.getElementById("unirse-nombre-pass").value;
-  const color = document.getElementById("unirse-color").value;
+  const color = document.getElementById("unirse-color").value || "white";
 
-  let err = validateInput(sala, "Nombre de sala") ||
-            validateInput(salaPass, "Contraseña de sala") ||
-            validateInput(nombre, "Nombre de jugador") ||
-            validateInput(nombrePass, "Contraseña de jugador");
-  if (err) {
-    document.getElementById("unirse-error").textContent = err;
+  if (!sala || sala === "-") {
+    setJoinError("Selecciona primero una sala de la lista.");
     return;
   }
 
+  const err =
+    validateInput(sala, "Nombre de sala") ||
+    validateInput(salaPass, "Contraseña de sala") ||
+    validateInput(nombre, "Nombre de jugador") ||
+    validateInput(nombrePass, "Contraseña de jugador");
+
+  if (err) {
+    setJoinError(err);
+    return;
+  }
+
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  if (submitBtn) submitBtn.disabled = true;
+
   try {
+    setJoinError("Conectando con la sala...");
     const roomSnap = await db.ref("rooms/" + sala).once("value");
     if (!roomSnap.exists()) {
-      document.getElementById("unirse-error").textContent = "La sala no existe";
+      setJoinError("La sala no existe o fue eliminada.");
       return;
     }
 
-    const roomData = roomSnap.val();
-
-    if (roomData.password !== salaPass) {
-      document.getElementById("unirse-error").textContent = "Contraseña de sala incorrecta";
+    const roomData = roomSnap.val() || {};
+    if (String(roomData.password || "") !== salaPass) {
+      setJoinError("Contraseña de sala incorrecta.");
       return;
     }
 
-    if (roomData.players && roomData.players[nombre]) {
-      document.getElementById("unirse-error").textContent = "Ya existe un jugador con ese nombre en la sala";
-      return;
-    }
+    const players = roomData.players || {};
+    const playerNames = Object.keys(players);
+    const maxPlayers = Number(roomData.maxPlayers) || 2;
 
-    // Agregar jugador
-    await db.ref("rooms/" + sala + "/players/" + nombre).set({
-      password: nombrePass,
-      color: color,
-      position: null
-    });
+    if (players[nombre]) {
+      if (String(players[nombre].password || "") !== nombrePass) {
+        setJoinError("Ese nombre ya está en uso con otra contraseña.");
+        return;
+      }
+      await db.ref(`rooms/${sala}/players/${nombre}/color`).set(color);
+      currentColor = color;
+    } else {
+      if (playerNames.length >= maxPlayers) {
+        setJoinError(`La sala alcanzó el límite de ${maxPlayers} jugadores.`);
+        return;
+      }
+      await db.ref(`rooms/${sala}/players/${nombre}`).set({ password: nombrePass, color });
+      currentColor = color;
+    }
 
     currentRoom = sala;
     currentPlayer = nombre;
-    currentColor = color;
     playerPassword = nombrePass;
+    currentGameKey = roomData.game || CATALOG_LIST[0].id;
 
+    saveSession(sala, nombre, currentColor, nombrePass);
+    setJoinError("");
     iniciarPartida();
   } catch (error) {
-    console.error(error);
-    document.getElementById("unirse-error").textContent = "Error al unirse: " + error.message;
+    console.error("Error en form-unirse:", error);
+    const code = error && error.code ? ` [${error.code}]` : "";
+    setJoinError(`No se pudo entrar${code}: ${error && error.message ? error.message : error}`);
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
 });
 
-// ====================== LÓGICA DEL JUEGO ======================
-function iniciarPartida() {
+// ====================== SALA DE ESPERA Y CARGADOR ======================
+function renderWaitingRoom(container, roomData, isAdmin, onStart) {
+  const players = Object.keys(roomData.players || {});
+  const maxPlayers = roomData.maxPlayers || 2;
+  const isFull = players.length >= maxPlayers;
+  const gameName = roomData.gameName || roomData.game;
+
+  container.innerHTML = `
+    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:16px;padding:24px;max-width:520px;margin:0 auto;color:#f8fafc;text-align:center;">
+      <h3 style="margin-bottom:6px;">Sala de espera · ${gameName}</h3>
+      <p style="color:#94a3b8;margin-bottom:16px;">
+        Jugadores conectados: <strong>${players.length} / ${maxPlayers}</strong>
+        ${isFull ? " — ¡Cupo completo!" : " — Esperando a que entren todos..."}
+      </p>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:20px;">
+        ${players.map(p => `
+          <span style="padding:6px 12px;border-radius:999px;background:#1e293b;border:1px solid ${p === roomData.admin ? "#f59e0b" : "#334155"};font-size:0.9rem;">
+            ${p}${p === roomData.admin ? " (Admin)" : ""}
+          </span>
+        `).join("")}
+      </div>
+
+      ${isAdmin ? `
+        <div style="display:flex;flex-direction:column;gap:10px;align-items:center;">
+          <button id="btn-admin-iniciar" type="button" class="btn btn-primary" ${!isFull ? "disabled" : ""}>
+            ${isFull ? "Iniciar partida" : `Esperando (${players.length}/${maxPlayers})`}
+          </button>
+          <label style="font-size:0.82rem;color:#94a3b8;display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input id="chk-forzar-inicio" type="checkbox">
+            Forzar inicio con menos jugadores (solo admin)
+          </label>
+        </div>
+      ` : `
+        <p style="color:#38bdf8;font-weight:600;">Esperando a que el administrador inicie la partida...</p>
+      `}
+    </div>
+  `;
+
+  if (isAdmin) {
+    const startBtn = container.querySelector("#btn-admin-iniciar");
+    const forceChk = container.querySelector("#chk-forzar-inicio");
+
+    if (forceChk && startBtn) {
+      forceChk.onchange = () => {
+        startBtn.disabled = !isFull && !forceChk.checked;
+        startBtn.textContent = startBtn.disabled
+          ? `Esperando (${players.length}/${maxPlayers})`
+          : "Iniciar partida";
+      };
+    }
+
+    if (startBtn) {
+      startBtn.onclick = onStart;
+    }
+  }
+}
+
+function cleanupRoomWatchers() {
+  if (window.MesaDado && typeof window.MesaDado.cerrar === "function") {
+    window.MesaDado.cerrar();
+  }
+  if (activeGameModule && typeof activeGameModule.destroy === "function") {
+    activeGameModule.destroy();
+    activeGameModule = null;
+  }
+  if (roomRef && roomWatchListener) {
+    roomRef.off("value", roomWatchListener);
+  }
+  roomWatchListener = null;
+  roomRef = null;
+}
+
+async function iniciarPartida() {
+  if (roomsListRef) {
+    roomsListRef.off();
+    roomsListRef = null;
+  }
+
   document.getElementById("info-sala").textContent = currentRoom;
   document.getElementById("info-jugador").textContent = ` | Tú: ${currentPlayer} (${currentColor})`;
-
-  crearTablero();
   showScreen("juego-screen");
 
-  // Escuchar cambios de los jugadores en tiempo real
-  playersRef = db.ref("rooms/" + currentRoom + "/players");
-  playersRef.on("value", (snapshot) => {
-    const players = snapshot.val() || {};
-    actualizarTablero(players);
-  });
-}
+  const boardWrapper = document.querySelector(".board-wrapper");
+  const gameInfo = document.querySelector(".game-info");
+  const gameCfg = GAMES_CATALOG[currentGameKey] || CATALOG_LIST[0];
 
-function crearTablero() {
-  const board = document.getElementById("board");
-  board.innerHTML = "";
+  cleanupRoomWatchers();
 
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
-      const square = document.createElement("div");
-      square.classList.add("square");
-      square.classList.add((r + c) % 2 === 0 ? "light" : "dark");
-      square.dataset.r = r;
-      square.dataset.c = c;
+  setActiveGameStylesheet(gameCfg.style);
+  boardWrapper.innerHTML = `<div id="custom-game-root" style="width:100%;"></div>`;
+  gameInfo.innerHTML = `<p id="estado-movimiento" class="status">Sincronizando ${gameCfg.name}...</p>`;
 
-      square.addEventListener("click", () => onSquareClick(r, c));
-      board.appendChild(square);
-    }
-  }
-}
-
-function actualizarTablero(players) {
-  boardState = {};
-
-  // Limpiar peones actuales
-  document.querySelectorAll(".pawn").forEach(p => p.remove());
-
-  for (const [name, data] of Object.entries(players)) {
-    if (data.position) {
-      const key = `${data.position.r}-${data.position.c}`;
-      boardState[key] = { name, color: data.color };
-
-      const square = document.querySelector(`.square[data-r="${data.position.r}"][data-c="${data.position.c}"]`);
-      if (square) {
-        const pawn = document.createElement("div");
-        pawn.classList.add("pawn", data.color);
-        pawn.title = name;
-        pawn.textContent = name.substring(0, 2).toUpperCase();
-        square.appendChild(pawn);
-      }
-    }
-  }
-}
-
-function onSquareClick(r, c) {
-  const key = `${r}-${c}`;
-  const myPos = getMyPosition();
-
-  // Si todavía no tengo peón colocado
-  if (!myPos) {
-    if (boardState[key]) {
-      document.getElementById("estado-movimiento").textContent = "Esa casilla ya está ocupada";
-      return;
-    }
-    // Colocar peón
-    moverPeon(r, c);
-    return;
-  }
-
-  // Si ya tengo peón, solo puedo mover a una casilla adyacente (incluyendo diagonal)
-  const dist = Math.max(Math.abs(r - myPos.r), Math.abs(c - myPos.c));
-
-  if (dist === 0) {
-    // Clic en mi propia casilla → deseleccionar
-    selectedSquare = null;
-    document.querySelectorAll(".square").forEach(s => s.classList.remove("selected", "valid-move"));
-    document.getElementById("estado-movimiento").textContent = "";
-    return;
-  }
-
-  if (dist > 1) {
-    document.getElementById("estado-movimiento").textContent = "Solo puedes mover 1 casilla por turno";
-    return;
-  }
-
-  if (boardState[key]) {
-    document.getElementById("estado-movimiento").textContent = "Casilla ocupada";
-    return;
-  }
-
-  // Movimiento válido
-  moverPeon(r, c);
-}
-
-function getMyPosition() {
-  // Buscamos en boardState
-  for (const [key, data] of Object.entries(boardState)) {
-    if (data.name === currentPlayer) {
-      const [r, c] = key.split("-").map(Number);
-      return { r, c };
-    }
-  }
-  return null;
-}
-
-async function moverPeon(r, c) {
   try {
-    await db.ref(`rooms/${currentRoom}/players/${currentPlayer}/position`).set({ r, c });
-    document.getElementById("estado-movimiento").textContent = `Peón movido a (${r},${c})`;
-    selectedSquare = null;
-    document.querySelectorAll(".square").forEach(s => s.classList.remove("selected", "valid-move"));
-  } catch (error) {
-    console.error(error);
-    document.getElementById("estado-movimiento").textContent = "Error al mover: " + error.message;
+    await loadScriptOnce(gameCfg.script);
+    const mod = window.MesaGames && window.MesaGames[currentGameKey];
+    if (!mod || typeof mod.mount !== "function") {
+      throw new Error(`El módulo ${currentGameKey} no registró mount()`);
+    }
+
+    activeGameModule = mod;
+    roomRef = db.ref(`rooms/${currentRoom}`);
+
+    let mountedGame = false;
+    const rootEl = document.getElementById("custom-game-root");
+    const statusEl = document.getElementById("estado-movimiento");
+
+    roomWatchListener = roomRef.on("value", (snap) => {
+      const data = snap.val();
+      if (!data) return;
+
+      const myEntry = data.players && data.players[currentPlayer];
+      if (myEntry && myEntry.color) {
+        currentColor = myEntry.color;
+        document.getElementById("info-jugador").textContent = ` | Tú: ${currentPlayer} (${currentColor})`;
+      }
+
+      const isAdmin = data.admin === currentPlayer;
+      const matchStarted = Boolean(data.matchStarted);
+
+      if (!matchStarted) {
+        if (mountedGame && typeof mod.destroy === "function") {
+          mod.destroy();
+          mountedGame = false;
+        }
+        if (window.MesaDado && typeof window.MesaDado.cerrar === "function") {
+          window.MesaDado.cerrar();
+        }
+        if (statusEl) statusEl.textContent = "Sala en espera de jugadores.";
+
+        renderWaitingRoom(rootEl, data, isAdmin, async () => {
+          if (!isAdmin) return;
+          await roomRef.update({
+            formasState: null,
+            serpientesState: null,
+            gameState: null,
+            matchStarted: true,
+            status: "playing",
+            startedAt: Date.now()
+          });
+        });
+        return;
+      }
+
+      if (!mountedGame) {
+        mountedGame = true;
+        mod.mount({
+          container: rootEl,
+          statusEl,
+          db,
+          roomRef,
+          roomId: currentRoom,
+          playerName: currentPlayer,
+          playerColor: currentColor,
+          isAdmin,
+          maxPlayers: data.maxPlayers || gameCfg.maxPlayers
+        });
+      }
+    });
+  } catch (err) {
+    console.error(err);
+    const statusEl = document.getElementById("estado-movimiento");
+    if (statusEl) statusEl.textContent = "Error al cargar el juego: " + err.message;
   }
 }
 
@@ -324,10 +738,7 @@ async function salirDePartida() {
   if (!currentRoom || !currentPlayer) return;
 
   try {
-    // Eliminar solo al jugador
     await db.ref(`rooms/${currentRoom}/players/${currentPlayer}`).remove();
-
-    // Si ya no quedan jugadores, opcionalmente borrar la sala
     const snap = await db.ref(`rooms/${currentRoom}/players`).once("value");
     if (!snap.exists() || Object.keys(snap.val() || {}).length === 0) {
       await db.ref(`rooms/${currentRoom}`).remove();
@@ -336,26 +747,19 @@ async function salirDePartida() {
     console.error(e);
   }
 
-  // Limpiar listeners
-  if (playersRef) {
-    playersRef.off();
-    playersRef = null;
-  }
+  cleanupRoomWatchers();
+  clearActiveGameStylesheet();
 
+  clearSession(currentRoom);
   currentRoom = null;
   currentPlayer = null;
   currentColor = null;
   playerPassword = null;
-  boardState = {};
-  selectedSquare = null;
 
   showScreen("menu-screen");
 }
 
-// Limpieza al cerrar la pestaña (intento)
-window.addEventListener("beforeunload", () => {
-  if (currentRoom && currentPlayer) {
-    // Firebase no garantiza que se complete, pero intentamos
-    db.ref(`rooms/${currentRoom}/players/${currentPlayer}`).remove();
-  }
-});
+selectGameForRoom(CATALOG_LIST[0].id);
+hydrateColorPickers();
+setColorPickerValue("crear-color", "white");
+setColorPickerValue("unirse-color", "white");

@@ -1,0 +1,58 @@
+.game-card-gato {
+  background: linear-gradient(160deg, #0f172a 0%, #052e16 100%);
+}
+
+.ttt-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 18px);
+  grid-template-rows: repeat(3, 18px);
+  gap: 3px;
+}
+
+.ttt-m {
+  background: #1e293b;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #38bdf8;
+}
+
+.ttt-m.m2,
+.ttt-m.m4 {
+  color: #f43f5e;
+}
+
+.ttt-m.m1 { opacity: 0; animation: tttStep1 5s infinite; }
+.ttt-m.m2 { opacity: 0; animation: tttStep2 5s infinite; }
+.ttt-m.m3 { opacity: 0; animation: tttStep3 5s infinite; }
+.ttt-m.m4 { opacity: 0; animation: tttStep4 5s infinite; }
+.ttt-m.m5 { opacity: 0; animation: tttStep5 5s infinite; }
+
+@keyframes tttStep1 {
+  0%, 5% { opacity: 0; transform: scale(0.5); }
+  10%, 88% { opacity: 1; transform: scale(1); }
+  94%, 100% { opacity: 0; }
+}
+@keyframes tttStep2 {
+  0%, 20% { opacity: 0; transform: scale(0.5); }
+  25%, 88% { opacity: 1; transform: scale(1); }
+  94%, 100% { opacity: 0; }
+}
+@keyframes tttStep3 {
+  0%, 35% { opacity: 0; transform: scale(0.5); }
+  40%, 88% { opacity: 1; transform: scale(1); }
+  94%, 100% { opacity: 0; }
+}
+@keyframes tttStep4 {
+  0%, 50% { opacity: 0; transform: scale(0.5); }
+  55%, 88% { opacity: 1; transform: scale(1); }
+  94%, 100% { opacity: 0; }
+}
+@keyframes tttStep5 {
+  0%, 65% { opacity: 0; transform: scale(0.5); }
+  70%, 88% { opacity: 1; transform: scale(1); }
+  94%, 100% { opacity: 0; }
+}

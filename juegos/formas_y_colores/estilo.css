@@ -1,0 +1,13 @@
+.formas_y_colores-panel {
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 16px;
+  padding: 18px;
+  color: #f8fafc;
+}
+.formas_y_colores-board-wrap {
+  background: #020617;
+  border-radius: 12px;
+  padding: 10px;
+  overflow: auto;
+}
