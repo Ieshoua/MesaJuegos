@@ -509,6 +509,7 @@ window.MesaGames.formas_y_colores = (() => {
     initInFlight = false;
     ctx = null;
   }
+  
 
   return { mount, destroy };
 })();
