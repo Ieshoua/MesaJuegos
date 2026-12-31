@@ -107,13 +107,14 @@ window.MesaGames.formas_y_colores = (() => {
       turnOrder: names,
       turnIndex: 0,
       playerCount: names.length,
-      assistEnabled: false,
+      assistEnabled: true,
+      allowDuplicates: false,
       deck,
       hands,
       scores,
       board,
       winner: null,
-      lastMove: `Partida iniciada (${names.length} jugadores · ${deck.length} en banco).`
+      lastMove: `Partida iniciada (${names.length} jugadores · ${deck.length} en banco · Asistencia ON).`
     };
   }
 
@@ -130,13 +131,10 @@ window.MesaGames.formas_y_colores = (() => {
     }
   }
 
-  // Recolecta la línea continua completa en un eje (horizontal: dr=0,dc=1 | vertical: dr=1,dc=0)
   function collectLine(board, r, c, dr, dc) {
     const tiles = [];
-    const origin = board[coordKey(r, c)];
-    if (!origin) return tiles;
+    if (!board[coordKey(r, c)]) return tiles;
 
-    // Retroceder hasta el inicio de la racha continua
     let sr = r;
     let sc = c;
     while (board[coordKey(sr - dr, sc - dc)]) {
@@ -144,7 +142,6 @@ window.MesaGames.formas_y_colores = (() => {
       sc -= dc;
     }
 
-    // Avanzar hasta el final de la racha continua
     let cr = sr;
     let cc = sc;
     while (board[coordKey(cr, cc)]) {
@@ -155,25 +152,32 @@ window.MesaGames.formas_y_colores = (() => {
     return tiles;
   }
 
-  function isValidLine(line) {
+  function isValidLine(line, allowDuplicates = false) {
     if (!Array.isArray(line) || line.length <= 1) return true;
-    if (line.length > 6) return false;
 
     const shapes = line.map(t => t.shape);
     const colors = line.map(t => t.color);
     const uniqueShapes = new Set(shapes);
     const uniqueColors = new Set(colors);
 
-    // Regla estricta:
-    // - Misma forma => todos los colores distintos
-    // - Mismo color => todas las formas distintas
-    const sameShapeAllDiffColor = uniqueShapes.size === 1 && uniqueColors.size === line.length;
-    const sameColorAllDiffShape = uniqueColors.size === 1 && uniqueShapes.size === line.length;
+    const sameShape = uniqueShapes.size === 1;
+    const sameColor = uniqueColors.size === 1;
 
-    return sameShapeAllDiffColor || sameColorAllDiffShape;
+    if (!allowDuplicates) {
+      if (line.length > 6) return false;
+      const sameShapeAllDiffColor = sameShape && uniqueColors.size === line.length;
+      const sameColorAllDiffShape = sameColor && uniqueShapes.size === line.length;
+      return sameShapeAllDiffColor || sameColorAllDiffShape;
+    }
+
+    // Modo difícil: permite repetir color con misma forma o forma con mismo color,
+    // pero exige mantener un atributo común y no duplicar exactamente la misma ficha.
+    if (!sameShape && !sameColor) return false;
+    const exactPairs = new Set(line.map(t => `${t.shape}|${t.color}`));
+    return exactPairs.size === line.length;
   }
 
-  function canPlaceAt(board, r, c, tile) {
+  function canPlaceAt(board, r, c, tile, allowDuplicates = false) {
     const key = coordKey(r, c);
     if (!tile || !tile.shape || !tile.color) return { ok: false, reason: "Ficha inválida." };
     if (board[key]) return { ok: false, reason: "Casilla ocupada." };
@@ -194,11 +198,21 @@ window.MesaGames.formas_y_colores = (() => {
     const rowLine = collectLine(nextBoard, r, c, 0, 1);
     const colLine = collectLine(nextBoard, r, c, 1, 0);
 
-    if (!isValidLine(rowLine)) {
-      return { ok: false, reason: "Fila inválida: debe ser mismo color (figuras distintas) o misma figura (colores distintos)." };
+    if (!isValidLine(rowLine, allowDuplicates)) {
+      return {
+        ok: false,
+        reason: allowDuplicates
+          ? "Fila inválida en modo difícil: no repitas ficha idéntica y mantén forma o color común."
+          : "Fila inválida: debe ser mismo color (figuras distintas) o misma figura (colores distintos)."
+      };
     }
-    if (!isValidLine(colLine)) {
-      return { ok: false, reason: "Columna inválida: debe ser mismo color (figuras distintas) o misma figura (colores distintos)." };
+    if (!isValidLine(colLine, allowDuplicates)) {
+      return {
+        ok: false,
+        reason: allowDuplicates
+          ? "Columna inválida en modo difícil: no repitas ficha idéntica y mantén forma o color común."
+          : "Columna inválida: debe ser mismo color (figuras distintas) o misma figura (colores distintos)."
+      };
     }
 
     let points = 0;
@@ -265,7 +279,8 @@ window.MesaGames.formas_y_colores = (() => {
 
     const tile = hand[selectedHandIndex];
     const board = normalizeBoard(state.board);
-    const check = canPlaceAt(board, r, c, tile);
+    const allowDuplicates = Boolean(state.allowDuplicates);
+    const check = canPlaceAt(board, r, c, tile, allowDuplicates);
     if (!check.ok) {
       setStatus(check.reason);
       return;
@@ -354,12 +369,24 @@ window.MesaGames.formas_y_colores = (() => {
 
   async function toggleAssist() {
     if (!ctx || !ctx.isAdmin || !state) return;
-    const nextAssist = !Boolean(state.assistEnabled);
+    const nextAssist = state.assistEnabled === undefined ? false : !Boolean(state.assistEnabled);
     await ctx.roomRef.update({
       formasState: {
         ...state,
         assistEnabled: nextAssist,
         lastMove: `Admin ${nextAssist ? "activó" : "desactivó"} la asistencia de casillas.`
+      }
+    });
+  }
+
+  async function toggleHardMode() {
+    if (!ctx || !ctx.isAdmin || !state) return;
+    const nextHard = !Boolean(state.allowDuplicates);
+    await ctx.roomRef.update({
+      formasState: {
+        ...state,
+        allowDuplicates: nextHard,
+        lastMove: `Admin ${nextHard ? "activó" : "desactivó"} el modo difícil (repetir atributos en línea).`
       }
     });
   }
@@ -382,7 +409,8 @@ window.MesaGames.formas_y_colores = (() => {
     const isMyTurn = turnName === ctx.playerName && !state.winner;
     const board = normalizeBoard(state.board);
     const myHand = Array.isArray(state.hands?.[ctx.playerName]) ? state.hands[ctx.playerName] : [];
-    const assistEnabled = Boolean(state.assistEnabled);
+    const assistEnabled = state.assistEnabled === undefined ? true : Boolean(state.assistEnabled);
+    const allowDuplicates = Boolean(state.allowDuplicates);
     const selectedTile = assistEnabled && isMyTurn && selectedHandIndex !== null ? myHand[selectedHandIndex] : null;
     const bounds = getBounds(board);
     const cols = bounds.maxC - bounds.minC + 1;
@@ -397,7 +425,7 @@ window.MesaGames.formas_y_colores = (() => {
     for (let r = bounds.minR; r <= bounds.maxR; r++) {
       for (let c = bounds.minC; c <= bounds.maxC; c++) {
         const tile = board[coordKey(r, c)];
-        const valid = selectedTile ? canPlaceAt(board, r, c, selectedTile).ok : false;
+        const valid = selectedTile ? canPlaceAt(board, r, c, selectedTile, allowDuplicates).ok : false;
         const validStyle = valid ? "border-color:#22c55e;background:rgba(34,197,94,0.18);" : "";
         gridHtml += `
           <button
@@ -432,7 +460,7 @@ window.MesaGames.formas_y_colores = (() => {
         <div class="fc-header" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
           <div>
             <strong>Figuras y Colores</strong>
-            <span class="fc-muted" style="color:#94a3b8;"> · Banco: <strong>${(state.deck || []).length}</strong> fichas · Asistencia: <strong>${assistEnabled ? "ON" : "OFF"}</strong></span>
+            <span class="fc-muted" style="color:#94a3b8;"> · Banco: <strong>${(state.deck || []).length}</strong> fichas · Asistencia: <strong>${assistEnabled ? "ON" : "OFF"}</strong> · Difícil: <strong>${allowDuplicates ? "ON" : "OFF"}</strong></span>
           </div>
           <div>Turno: <strong>${state.winner ? `Ganó ${state.winner}` : turnName}</strong></div>
         </div>
@@ -449,6 +477,7 @@ window.MesaGames.formas_y_colores = (() => {
             <button id="btn-pasar-turno" type="button" class="btn btn-secondary btn-sm" ${!isMyTurn ? "disabled" : ""}>Pasar turno</button>
             ${ctx.isAdmin ? `
               <button id="btn-asistencia-fc" type="button" class="btn btn-secondary btn-sm">Asistencia: ${assistEnabled ? "ON" : "OFF"}</button>
+              <button id="btn-dificil-fc" type="button" class="btn btn-secondary btn-sm">Difícil: ${allowDuplicates ? "ON" : "OFF"}</button>
               <button id="btn-reiniciar-fc" type="button" class="btn btn-primary btn-sm">Reiniciar (Admin)</button>
             ` : ""}
           </div>
@@ -473,6 +502,7 @@ window.MesaGames.formas_y_colores = (() => {
     ctx.container.querySelector("#btn-comer-ficha")?.addEventListener("click", drawTile);
     ctx.container.querySelector("#btn-pasar-turno")?.addEventListener("click", passTurn);
     ctx.container.querySelector("#btn-asistencia-fc")?.addEventListener("click", toggleAssist);
+    ctx.container.querySelector("#btn-dificil-fc")?.addEventListener("click", toggleHardMode);
     ctx.container.querySelector("#btn-reiniciar-fc")?.addEventListener("click", restartGame);
 
     setStatus(state.lastMove || "Selecciona una ficha y una casilla válida.");
