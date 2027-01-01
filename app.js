@@ -469,7 +469,12 @@ document.getElementById("btn-unirse").addEventListener("click", () => {
 
   roomsListRef.on("value", (snap) => {
     const rooms = snap.val() || {};
-    const roomIds = Object.keys(rooms);
+
+    const roomIds = Object.keys(rooms).filter((roomId) => {
+      const room = rooms[roomId] || {};
+      return room.hidden !== true && room.reserved !== true;
+    });
+
     listEl.innerHTML = "";
 
     if (roomIds.length === 0) {
