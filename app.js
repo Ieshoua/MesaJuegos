@@ -492,7 +492,7 @@ document.getElementById("btn-unirse").addEventListener("click", () => {
       const gameCfg = GAMES_CATALOG[gameKey] || CATALOG_LIST[0];
       const gameName = room.gameName || gameCfg.name;
       const maxPlayers = room.maxPlayers || gameCfg.maxPlayers;
-      const isPlaying = room.status === "playing" || Boolean(room.matchStarted);
+      const isPlaying = Boolean(room.jugando ?? room.matchStarted);
       const isFull = names.length >= maxPlayers;
 
       const card = document.createElement("div");
@@ -578,6 +578,7 @@ document.getElementById("form-crear").addEventListener("submit", async (e) => {
       return;
     }
 
+    // Al crear la sala
     const initialPayload = {
       password: salaPass,
       admin: nombre,
@@ -585,7 +586,7 @@ document.getElementById("form-crear").addEventListener("submit", async (e) => {
       gameName: gameCfg.name,
       maxPlayers,
       matchStarted: false,
-      status: "waiting",
+      jugando: false,
       players: {
         [nombre]: { password: nombrePass, color }
       }
@@ -830,9 +831,10 @@ async function iniciarPartida() {
           await roomRef.update({
             formasState: null,
             serpientesState: null,
+            catanXdState: null,
             gameState: null,
             matchStarted: true,
-            status: "playing",
+            jugando: true,
             startedAt: Date.now()
           });
         });
