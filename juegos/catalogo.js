@@ -113,5 +113,31 @@ window.MesaCatalogo = [
         </svg>
       </div>
     `
-  }
+  },
+  {
+  id: "catan",
+  name: "Catán",
+  tagline: "Preparación de tablero y piezas personalizadas",
+  minPlayers: 2,
+  maxPlayers: 6,
+  script: "juegos/catan/juego.js",
+  style: "juegos/catan/estilo.css",
+  cardCss: "juegos/catan/tarjeta.css",
+  card: {
+    badge: "2–6 Jug.",
+    accent: "#14b8a6",
+    accentSoft: "rgba(20, 184, 166, 0.18)",
+    icon: "⬡"
+  },
+  renderPreview: () => `
+    <div class="game-card-anim game-card-catan" aria-hidden="true">
+      <div class="catan-preview-hexes">
+        <span class="catan-hex-chip" style="background:#22c55e;"></span>
+        <span class="catan-hex-chip" style="background:#eab308;"></span>
+        <span class="catan-hex-chip" style="background:#84cc16;"></span>
+        <span class="catan-hex-chip" style="background:#f97316;"></span>
+      </div>
+    </div>
+  `
+}
 ];
