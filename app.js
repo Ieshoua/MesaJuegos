@@ -1,12 +1,12 @@
 // ====================== CONFIGURACIÓN FIREBASE ======================
 const firebaseConfig = {
-  apiKey: "AIzaSyBkiMJlP6c5yE3HNYin921mf5RiatBGXd0",
-  authDomain: "mesajuego-dfb6d.firebaseapp.com",
-  databaseURL: "https://mesajuego-dfb6d-default-rtdb.firebaseio.com",
-  projectId: "mesajuego-dfb6d",
-  storageBucket: "mesajuego-dfb6d.firebasestorage.app",
-  messagingSenderId: "539432015838",
-  appId: "1:539432015838:web:d99802ef2ca0c05ee36f4f"
+  apiKey: "AIzaSyADdlyS2xwu7PW64dg4jM-L_OHwcnzAv4M",
+  authDomain: "base-intento-1.firebaseapp.com",
+  databaseURL: "https://base-intento-1-default-rtdb.firebaseio.com",
+  projectId: "base-intento-1",
+  storageBucket: "base-intento-1.firebasestorage.app",
+  messagingSenderId: "742472198405",
+  appId: "1:742472198405:web:eebe6d5d78dc0c42916f6c"
 };
 
 firebase.initializeApp(firebaseConfig);
@@ -452,6 +452,28 @@ document.getElementById("btn-cerrar-join-box").addEventListener("click", () => {
   setJoinError("");
 });
 
+document.getElementById("btn-abrir-sala-oculta")?.addEventListener("click", () => {
+  clearErrors();
+  document.querySelectorAll(".room-card").forEach(c => c.classList.remove("selected"));
+
+  const salaInput = document.getElementById("unirse-sala");
+  const joinBox = document.getElementById("join-form-box");
+  if (salaInput) {
+    salaInput.value = "";
+    salaInput.readOnly = false;
+  }
+  document.getElementById("selected-room-name").textContent = "Sala oculta";
+  document.getElementById("taken-names-list").textContent = "Se mostrará al conectar";
+  document.getElementById("unirse-sala-pass").value = "";
+  document.getElementById("unirse-nombre").value = "";
+  document.getElementById("unirse-nombre-pass").value = "";
+
+  hydrateColorPickers();
+  setColorPickerValue("unirse-color", document.getElementById("unirse-color")?.value || "white", false);
+  joinBox?.classList.remove("hidden");
+  salaInput?.focus();
+});
+
 document.getElementById("btn-salir").addEventListener("click", salirDePartida);
 
 // ====================== TARJETAS DE SALAS (UNIRSE) ======================
@@ -518,6 +540,7 @@ document.getElementById("btn-unirse").addEventListener("click", () => {
 
         const salaInput = document.getElementById("unirse-sala");
         salaInput.value = roomId;
+        salaInput.readOnly = true;
         document.getElementById("selected-room-name").textContent = roomId;
         document.getElementById("taken-names-list").innerHTML = names.length
           ? names.map(n => `<span>${n}</span>`).join("")
@@ -619,8 +642,8 @@ document.getElementById("form-unirse").addEventListener("submit", async (e) => {
   const nombrePass = document.getElementById("unirse-nombre-pass").value;
   const color = document.getElementById("unirse-color").value || "white";
 
-  if (!sala || sala === "-") {
-    setJoinError("Selecciona primero una sala de la lista.");
+  if (!sala || sala === "-" || sala === "Sala oculta") {
+    setJoinError("Escribe o selecciona primero una sala.");
     return;
   }
 
@@ -655,6 +678,11 @@ document.getElementById("form-unirse").addEventListener("submit", async (e) => {
     const players = roomData.players || {};
     const playerNames = Object.keys(players);
     const maxPlayers = Number(roomData.maxPlayers) || 2;
+
+    document.getElementById("selected-room-name").textContent = sala;
+    document.getElementById("taken-names-list").innerHTML = playerNames.length
+      ? playerNames.map(n => `<span>${n}</span>`).join("")
+      : "Ninguno";
 
     if (players[nombre]) {
       if (String(players[nombre].password || "") !== nombrePass) {

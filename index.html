@@ -250,6 +250,11 @@
   <div id="unirse-screen" class="screen">
     <div class="container">
       <h2>Salas disponibles</h2>
+      <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+        <button type="button" id="btn-abrir-sala" class="btn btn-secondary btn-sm">
+          Entrar a sala
+        </button>
+      </div>
       <p id="rooms-empty" class="subtitle">Buscando partidas activas...</p>
       <div id="rooms-list" class="rooms-grid"></div>
 
@@ -263,7 +268,8 @@
         </div>
 
         <form id="form-unirse">
-          <input type="hidden" id="unirse-sala">
+          <label>Nombre de la sala (ID) <span class="limit">máx. 14</span></label>
+          <input type="text" id="unirse-sala" maxlength="14" required autocomplete="off" placeholder="Ej. viernes_catan">
 
           <label>Contraseña de la sala <span class="limit">máx. 14</span></label>
           <input type="password" id="unirse-sala-pass" maxlength="14" required>
