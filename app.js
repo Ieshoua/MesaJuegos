@@ -1,12 +1,12 @@
 // ====================== CONFIGURACIÓN FIREBASE ======================
 const firebaseConfig = {
-  apiKey: "AIzaSyBkiMJlP6c5yE3HNYin921mf5RiatBGXd0",
-  authDomain: "mesajuego-dfb6d.firebaseapp.com",
-  databaseURL: "https://mesajuego-dfb6d-default-rtdb.firebaseio.com",
-  projectId: "mesajuego-dfb6d",
-  storageBucket: "mesajuego-dfb6d.firebasestorage.app",
-  messagingSenderId: "539432015838",
-  appId: "1:539432015838:web:d99802ef2ca0c05ee36f4f"
+  apiKey: "AIzaSyADdlyS2xwu7PW64dg4jM-L_OHwcnzAv4M",
+  authDomain: "base-intento-1.firebaseapp.com",
+  databaseURL: "https://base-intento-1-default-rtdb.firebaseio.com",
+  projectId: "base-intento-1",
+  storageBucket: "base-intento-1.firebasestorage.app",
+  messagingSenderId: "742472198405",
+  appId: "1:742472198405:web:eebe6d5d78dc0c42916f6c"
 };
 
 firebase.initializeApp(firebaseConfig);
@@ -475,6 +475,14 @@ document.getElementById("sala-no-existe-modal")?.addEventListener("click", (e) =
 document.getElementById("btn-salir").addEventListener("click", salirDePartida);
 
 // ====================== TARJETAS Y BUSCADOR DE SALAS ======================
+const searchInputEl = document.getElementById("buscar-sala-input");
+const clearSearchBtnEl = document.getElementById("btn-limpiar-busqueda");
+
+function syncSearchClearButton() {
+  if (!searchInputEl || !clearSearchBtnEl) return;
+  clearSearchBtnEl.classList.toggle("hidden", !searchInputEl.value.trim());
+}
+
 function openJoinBoxForRoom(roomId, roomData) {
   const players = (roomData && roomData.players) || {};
   const names = Object.keys(players);
@@ -510,7 +518,7 @@ function renderRoomsList() {
   const emptyEl = document.getElementById("rooms-empty");
   if (!listEl || !emptyEl) return;
 
-  const query = (document.getElementById("buscar-sala-input")?.value || "").trim().toLowerCase();
+  const query = (searchInputEl?.value || "").trim().toLowerCase();
   const selectedRoom = document.getElementById("unirse-sala")?.value || "";
 
   const roomIds = Object.keys(latestPublicRooms)
@@ -566,8 +574,10 @@ function renderRoomsList() {
     card.addEventListener("click", () => {
       document.querySelectorAll(".room-card").forEach(c => c.classList.remove("selected"));
       card.classList.add("selected");
-      const searchInput = document.getElementById("buscar-sala-input");
-      if (searchInput) searchInput.value = roomId;
+      if (searchInputEl) {
+        searchInputEl.value = roomId;
+        syncSearchClearButton();
+      }
       openJoinBoxForRoom(roomId, room);
     });
 
@@ -576,13 +586,12 @@ function renderRoomsList() {
 }
 
 async function buscarSalaPorNombre() {
-  const searchInput = document.getElementById("buscar-sala-input");
-  const roomId = (searchInput?.value || "").trim();
+  const roomId = (searchInputEl?.value || "").trim();
 
   if (!roomId) {
     setJoinError("");
     renderRoomsList();
-    searchInput?.focus();
+    searchInputEl?.focus();
     return;
   }
 
@@ -613,13 +622,27 @@ async function buscarSalaPorNombre() {
   }
 }
 
-document.getElementById("buscar-sala-input")?.addEventListener("input", renderRoomsList);
-document.getElementById("buscar-sala-input")?.addEventListener("keydown", (e) => {
+searchInputEl?.addEventListener("input", () => {
+  syncSearchClearButton();
+  renderRoomsList();
+});
+
+searchInputEl?.addEventListener("keydown", (e) => {
   if (e.key === "Enter") {
     e.preventDefault();
     buscarSalaPorNombre();
   }
 });
+
+clearSearchBtnEl?.addEventListener("click", () => {
+  if (!searchInputEl) return;
+  searchInputEl.value = "";
+  syncSearchClearButton();
+  setJoinError("");
+  renderRoomsList();
+  searchInputEl.focus();
+});
+
 document.getElementById("btn-buscar-sala")?.addEventListener("click", buscarSalaPorNombre);
 
 document.getElementById("btn-unirse").addEventListener("click", () => {
@@ -627,8 +650,10 @@ document.getElementById("btn-unirse").addEventListener("click", () => {
   hideRoomNotFoundModal();
   const joinBox = document.getElementById("join-form-box");
   joinBox.classList.add("hidden");
-  const searchInput = document.getElementById("buscar-sala-input");
-  if (searchInput) searchInput.value = "";
+  if (searchInputEl) {
+    searchInputEl.value = "";
+    syncSearchClearButton();
+  }
   hydrateColorPickers();
   showScreen("unirse-screen");
 
@@ -712,7 +737,7 @@ document.getElementById("form-unirse").addEventListener("submit", async (e) => {
   clearErrors();
 
   const salaEl = document.getElementById("unirse-sala");
-  const sala = ((salaEl && salaEl.value) || document.getElementById("buscar-sala-input")?.value || "").trim();
+  const sala = ((salaEl && salaEl.value) || searchInputEl?.value || "").trim();
   const salaPass = document.getElementById("unirse-sala-pass").value;
   const nombre = (document.getElementById("unirse-nombre").value || "").trim();
   const nombrePass = document.getElementById("unirse-nombre-pass").value;
