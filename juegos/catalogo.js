@@ -113,5 +113,33 @@ window.MesaCatalogo = [
         </svg>
       </div>
     `
-  }  
+  },
+  {
+  id: "catan",
+  name: "Catan",
+  tagline: "Colonos, dados y recursos en isla hexagonal",
+  minPlayers: 2,
+  maxPlayers: 6,
+  script: "juegos/catan/juego.js",
+  style: "juegos/catan/estilo.css",
+  cardCss: "juegos/catan/tarjeta.css",
+  card: {
+    badge: "2–6 Jug.",
+    accent: "#e5b964",
+    accentSoft: "rgba(229, 185, 100, 0.18)",
+    icon: "⬢"
+  },
+  renderPreview: () => `
+      <div class="game-card-anim catan-preview" aria-hidden="true">
+        <svg class="catan-card-svg" viewBox="0 0 220 76" preserveAspectRatio="none">
+          <polygon class="catan-hex catan-hex-1" points="40,38 55,18 85,18 100,38 85,58 55,58" fill="#166534" stroke="#0f172a" stroke-width="1.5"/>
+          <polygon class="catan-hex catan-hex-2" points="85,18 100,0 130,0 145,18 130,38 100,38" fill="#eab308" stroke="#0f172a" stroke-width="1.5"/>
+          <polygon class="catan-hex catan-hex-3" points="100,38 115,18 145,18 160,38 145,58 115,58" fill="#64748b" stroke="#0f172a" stroke-width="1.5"/>
+          <polygon class="catan-hex catan-hex-4" points="55,58 70,38 100,38 115,58 100,76 70,76" fill="#b45309" stroke="#0f172a" stroke-width="1.5"/>
+          <line class="catan-road" x1="70" y1="48" x2="110" y2="28" stroke="#ef4444" stroke-width="4" stroke-linecap="round" stroke-dasharray="12 8"/>
+          <circle cx="100" cy="38" r="6" fill="#3b82f6" stroke="#fff" stroke-width="1.5"/>
+        </svg>
+      </div>
+    `
+  }
 ];

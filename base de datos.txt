@@ -1,0 +1,20 @@
+<script type="module">
+  // Import the functions you need from the SDKs you need
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+  // TODO: Add SDKs for Firebase products that you want to use
+  // https://firebase.google.com/docs/web/setup#available-libraries
+
+  // Your web app's Firebase configuration
+  const firebaseConfig = {
+    apiKey: "AIzaSyBkiMJlP6c5yE3HNYin921mf5RiatBGXd0",
+    authDomain: "mesajuego-dfb6d.firebaseapp.com",
+    databaseURL: "https://mesajuego-dfb6d-default-rtdb.firebaseio.com",
+    projectId: "mesajuego-dfb6d",
+    storageBucket: "mesajuego-dfb6d.firebasestorage.app",
+    messagingSenderId: "539432015838",
+    appId: "1:539432015838:web:d99802ef2ca0c05ee36f4f"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+</script>
