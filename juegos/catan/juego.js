@@ -12,35 +12,44 @@ window.MesaGames.catan = (() => {
     orange: "#f97316"
   };
 
+  const DICE_ROTATIONS = {
+    1: "rotateX(0deg) rotateY(0deg)",
+    2: "rotateY(-90deg)",
+    3: "rotateX(90deg)",
+    4: "rotateX(-90deg)",
+    5: "rotateY(90deg)",
+    6: "rotateY(180deg)"
+  };
+
   const TERRAIN_META = {
-    wood:   { label: "Bosque",   fill: "#2f9d41", stroke: "#247731", text: "#ffffff", count: 4 },
-    wool:   { label: "Lana",     fill: "#57ff62", stroke: "#42c24a", text: "#0f172a", count: 4 },
-    wheat:  { label: "Paja",     fill: "#fff700", stroke: "#c2bc00", text: "#0f172a", count: 4 },
-    clay:   { label: "Arcilla",  fill: "#d68905", stroke: "#a36804", text: "#ffffff", count: 3 },
-    ore:    { label: "Piedra",   fill: "#adadad", stroke: "#838383", text: "#0f172a", count: 3 },
+    wood: { label: "Bosque", fill: "#2f9d41", stroke: "#247731", text: "#ffffff", count: 4 },
+    wool: { label: "Lana", fill: "#57ff62", stroke: "#42c24a", text: "#0f172a", count: 4 },
+    wheat: { label: "Paja", fill: "#fff700", stroke: "#c2bc00", text: "#0f172a", count: 4 },
+    clay: { label: "Arcilla", fill: "#d68905", stroke: "#a36804", text: "#ffffff", count: 3 },
+    ore: { label: "Piedra", fill: "#adadad", stroke: "#838383", text: "#0f172a", count: 3 },
     desert: { label: "Desierto", fill: "#000000", stroke: "#000000", text: "#f8fafc", count: 1 }
   };
 
   const HEX_SLOTS = [
-    { id: 0,  cx: -83.1, cy: 0.0,   beginner: "wool" },
-    { id: 1,  cx: -62.4, cy: 36.0,  beginner: "wood" },
-    { id: 2,  cx: -41.6, cy: 72.0,  beginner: "wheat" },
-    { id: 3,  cx: -62.4, cy: -36.0, beginner: "clay" },
-    { id: 4,  cx: -41.6, cy: 0.0,   beginner: "clay" },
-    { id: 5,  cx: -20.8, cy: 36.0,  beginner: "ore" },
-    { id: 6,  cx: 0.0,   cy: 72.0,  beginner: "wheat" },
-    { id: 7,  cx: -41.6, cy: -72.0, beginner: "wheat" },
-    { id: 8,  cx: -20.8, cy: -36.0, beginner: "wood" },
-    { id: 9,  cx: 0.0,   cy: 0.0,   beginner: "desert" },
-    { id: 10, cx: 20.8,  cy: 36.0,  beginner: "clay" },
-    { id: 11, cx: 41.6,  cy: 72.0,  beginner: "ore" },
-    { id: 12, cx: 0.0,   cy: -72.0, beginner: "wood" },
-    { id: 13, cx: 20.8,  cy: -36.0, beginner: "wool" },
-    { id: 14, cx: 41.6,  cy: 0.0,   beginner: "ore" },
-    { id: 15, cx: 62.4,  cy: 36.0,  beginner: "wood" },
-    { id: 16, cx: 41.6,  cy: -72.0, beginner: "wheat" },
-    { id: 17, cx: 62.4,  cy: -36.0, beginner: "wool" },
-    { id: 18, cx: 83.1,  cy: 0.0,   beginner: "wool" }
+    { id: 0, cx: -83.1, cy: 0.0, beginner: "wool" },
+    { id: 1, cx: -62.4, cy: 36.0, beginner: "wood" },
+    { id: 2, cx: -41.6, cy: 72.0, beginner: "wheat" },
+    { id: 3, cx: -62.4, cy: -36.0, beginner: "clay" },
+    { id: 4, cx: -41.6, cy: 0.0, beginner: "clay" },
+    { id: 5, cx: -20.8, cy: 36.0, beginner: "ore" },
+    { id: 6, cx: 0.0, cy: 72.0, beginner: "wheat" },
+    { id: 7, cx: -41.6, cy: -72.0, beginner: "wheat" },
+    { id: 8, cx: -20.8, cy: -36.0, beginner: "wood" },
+    { id: 9, cx: 0.0, cy: 0.0, beginner: "desert" },
+    { id: 10, cx: 20.8, cy: 36.0, beginner: "clay" },
+    { id: 11, cx: 41.6, cy: 72.0, beginner: "ore" },
+    { id: 12, cx: 0.0, cy: -72.0, beginner: "wood" },
+    { id: 13, cx: 20.8, cy: -36.0, beginner: "wool" },
+    { id: 14, cx: 41.6, cy: 0.0, beginner: "ore" },
+    { id: 15, cx: 62.4, cy: 36.0, beginner: "wood" },
+    { id: 16, cx: 41.6, cy: -72.0, beginner: "wheat" },
+    { id: 17, cx: 62.4, cy: -36.0, beginner: "wool" },
+    { id: 18, cx: 83.1, cy: 0.0, beginner: "wool" }
   ];
 
   const PIECE_FILES = {
@@ -89,11 +98,28 @@ window.MesaGames.catan = (() => {
   let openPicker = null;
   let selectedBrush = "wood";
   let rollingLocal = false;
-  let localDiceValue = null;
+  let localDiceValue = 1;
   let listenersBound = false;
+  let placingSlot = false;
 
   function setStatus(msg) {
     if (ctx && ctx.statusEl) ctx.statusEl.textContent = msg;
+  }
+
+  function normalizeTiles(raw) {
+    const out = Array(19).fill(null);
+    if (!raw) return out;
+    if (Array.isArray(raw)) {
+      for (let i = 0; i < 19; i++) out[i] = raw[i] || null;
+      return out;
+    }
+    if (typeof raw === "object") {
+      Object.entries(raw).forEach(([k, v]) => {
+        const idx = Number(k);
+        if (idx >= 0 && idx < 19) out[idx] = v || null;
+      });
+    }
+    return out;
   }
 
   function hexPoints(cx, cy, r = 22.9) {
@@ -157,7 +183,7 @@ window.MesaGames.catan = (() => {
     const isCity = kind === "city";
     const fallback = isCity ? FALLBACK_CITY : FALLBACK_HOUSE;
     const rawList = isCity ? store.cities : store.houses;
-    return Array.from({ length: 8 }, (_, idx) => rawList?.[idx] || { ...fallback, id: idx });
+    return Array.from({ length: 8 }, (_, idx) => (rawList && rawList[idx]) || { ...fallback, id: idx });
   }
 
   function getPieceVariant(kind, variantId) {
@@ -171,13 +197,13 @@ window.MesaGames.catan = (() => {
   }
 
   function getPlayerColor(name) {
-    const p = roomData?.players?.[name];
-    return COLOR_HEX[p?.color] || "#38bdf8";
+    const p = roomData && roomData.players ? roomData.players[name] : null;
+    return (p && COLOR_HEX[p.color]) || "#38bdf8";
   }
 
   function allPlayersReady(players, customizations) {
     if (!players.length) return false;
-    return players.every((name) => Boolean(customizations?.[name]?.ready));
+    return players.every((name) => Boolean(customizations && customizations[name] && customizations[name].ready));
   }
 
   function defaultSetupState(playersObj) {
@@ -215,6 +241,9 @@ window.MesaGames.catan = (() => {
       const snap = await ctx.roomRef.child("catanState").once("value");
       if (snap.exists()) return;
       await ctx.roomRef.update({ catanState: defaultSetupState(data.players || {}) });
+    } catch (err) {
+      console.error(err);
+      setStatus("Error inicializando el estado de Catán.");
     } finally {
       initInFlight = false;
     }
@@ -222,12 +251,17 @@ window.MesaGames.catan = (() => {
 
   async function patchState(partial) {
     if (!ctx || !ctx.isAdmin) return;
-    await ctx.roomRef.child("catanState").update(partial);
+    try {
+      await ctx.roomRef.child("catanState").update(partial);
+    } catch (err) {
+      console.error(err);
+      setStatus("Error guardando cambios.");
+    }
   }
 
   async function enterBoardPhase() {
     if (!ctx || !ctx.isAdmin || !state) return;
-    const players = Object.keys(roomData?.players || {});
+    const players = Object.keys((roomData && roomData.players) || {});
     const boardType = state.boardType || "beginners";
     const createMode = state.createMode || "solo_admin";
 
@@ -273,57 +307,40 @@ window.MesaGames.catan = (() => {
     });
   }
 
-  // Tirada independiente por jugador: guarda el resultado sin destruir la tabla de puntajes
   async function handleRollIndependentDice() {
-    if (!ctx || !state?.board?.turnDraft || rollingLocal) return;
+    if (!ctx || !state || !state.board || !state.board.turnDraft || rollingLocal) return;
     const draft = state.board.turnDraft;
     if (draft.status !== "rolls") return;
 
-    const players = Object.keys(roomData?.players || {});
+    const players = Object.keys((roomData && roomData.players) || {});
     const contenders = Array.isArray(draft.contenders) && draft.contenders.length ? draft.contenders : players;
     const rolls = draft.rolls || {};
     if (!contenders.includes(ctx.playerName) || typeof rolls[ctx.playerName] === "number") return;
 
     rollingLocal = true;
+    const finalValue = Math.floor(Math.random() * 6) + 1;
+    localDiceValue = finalValue;
     render();
 
-    const finalValue = Math.floor(Math.random() * 6) + 1;
-    const start = performance.now();
-    const duration = 900;
-
-    await new Promise((resolve) => {
-      function tick(now) {
-        if (!ctx) return resolve();
-        const t = Math.min(1, (now - start) / duration);
-        localDiceValue = t < 1 ? Math.floor(Math.random() * 6) + 1 : finalValue;
-        const diceEl = ctx.container?.querySelector("#ct-my-dice-val");
-        if (diceEl) diceEl.textContent = String(localDiceValue);
-        if (t < 1) {
-          requestAnimationFrame(tick);
-        } else {
-          resolve();
-        }
-      }
-      requestAnimationFrame(tick);
-    });
+    await new Promise((r) => setTimeout(r, 900));
 
     try {
       const draftRef = ctx.roomRef.child("catanState/board/turnDraft");
       await draftRef.transaction((curr) => {
         if (!curr || curr.status !== "rolls") return curr;
         const activeContenders = Array.isArray(curr.contenders) && curr.contenders.length ? curr.contenders : players;
-        const nextRolls = { ...(curr.rolls || {}) };
+        const nextRolls = Object.assign({}, curr.rolls || {});
         if (typeof nextRolls[ctx.playerName] !== "number") {
           nextRolls[ctx.playerName] = finalValue;
         }
 
         const allRolled = activeContenders.every((name) => typeof nextRolls[name] === "number");
         if (!allRolled) {
-          return { ...curr, rolls: nextRolls };
+          return Object.assign({}, curr, { rolls: nextRolls });
         }
 
         const entries = activeContenders.map((name) => ({ name, roll: nextRolls[name] }));
-        const maxRoll = Math.max(...entries.map((e) => e.roll));
+        const maxRoll = Math.max.apply(null, entries.map((e) => e.roll));
         const topPlayers = entries.filter((e) => e.roll === maxRoll).map((e) => e.name);
 
         if (topPlayers.length > 1) {
@@ -333,28 +350,29 @@ window.MesaGames.catan = (() => {
               resetRolls[name] = nextRolls[name];
             }
           });
-          return {
-            ...curr,
+          return Object.assign({}, curr, {
             rolls: resetRolls,
             contenders: topPlayers,
             tieNotice: `Empate en ${maxRoll}. Desempatan: ${topPlayers.join(", ")}.`
-          };
+          });
         }
 
         const sortedOrder = players
           .slice()
-          .sort((a, b) => (nextRolls[b] ?? 0) - (nextRolls[a] ?? 0));
+          .sort((a, b) => (nextRolls[b] || 0) - (nextRolls[a] || 0));
 
-        return {
-          ...curr,
+        return Object.assign({}, curr, {
           rolls: nextRolls,
           contenders: players,
           turnOrder: sortedOrder,
           turnIndex: 0,
           status: "drafting",
           tieNotice: null
-        };
+        });
       });
+    } catch (err) {
+      console.error(err);
+      setStatus("Error registrando tu tirada.");
     } finally {
       rollingLocal = false;
       render();
@@ -362,56 +380,60 @@ window.MesaGames.catan = (() => {
   }
 
   async function placeTileAtSlot(slotIdx) {
-    if (!ctx || !state?.board) return;
+    if (!ctx || !state || !state.board || placingSlot) return;
+    if (slotIdx < 0 || slotIdx >= 19) return;
     const boardType = state.boardType;
     const createMode = state.createMode;
     if (boardType !== "custom") return;
-
     if (createMode === "solo_admin" && !ctx.isAdmin) return;
 
-    const boardRef = ctx.roomRef.child("catanState/board");
-    await boardRef.transaction((curr) => {
-      if (!curr || curr.completed) return curr;
-      const tiles = Array.isArray(curr.tiles) ? curr.tiles.slice(0, 19) : Array(19).fill(null);
-      while (tiles.length < 19) tiles.push(null);
-      if (tiles[slotIdx]) return curr;
+    placingSlot = true;
+    try {
+      const boardRef = ctx.roomRef.child("catanState/board");
+      const snap = await boardRef.once("value");
+      const curr = snap.val() || state.board;
+      const tiles = normalizeTiles(curr.tiles);
 
       if (createMode === "turns") {
         const draft = curr.turnDraft;
-        if (!draft || draft.status !== "drafting") return curr;
+        if (!draft || draft.status !== "drafting") return;
         const order = Array.isArray(draft.turnOrder) ? draft.turnOrder : [];
         const currentTurnName = order[draft.turnIndex % Math.max(order.length, 1)];
-        if (currentTurnName !== ctx.playerName) return curr;
+        if (currentTurnName !== ctx.playerName) return;
+        if (tiles[slotIdx]) return;
 
         const tileKey = draft.selectedTile || "wood";
-        const remaining = { ...(draft.remaining || {}) };
-        if ((remaining[tileKey] || 0) <= 0) return curr;
+        const remaining = Object.assign({}, draft.remaining || {});
+        if ((remaining[tileKey] || 0) <= 0) return;
 
         tiles[slotIdx] = tileKey;
         remaining[tileKey] -= 1;
         const completed = tiles.every(Boolean);
         const nextIndex = (draft.turnIndex + 1) % Math.max(order.length, 1);
 
-        return {
-          ...curr,
+        await boardRef.update({
           tiles,
           completed,
-          turnDraft: {
-            ...draft,
+          turnDraft: Object.assign({}, draft, {
             remaining,
             turnIndex: nextIndex,
             status: completed ? "done" : "drafting"
-          }
-        };
+          })
+        });
+        return;
       }
 
-      tiles[slotIdx] = selectedBrush;
-      return {
-        ...curr,
+      tiles[slotIdx] = tiles[slotIdx] === selectedBrush ? null : selectedBrush;
+      await boardRef.update({
         tiles,
         completed: tiles.every(Boolean)
-      };
-    });
+      });
+    } catch (err) {
+      console.error(err);
+      setStatus("Error colocando la loseta.");
+    } finally {
+      placingSlot = false;
+    }
   }
 
   function renderBoardSvg(tiles, canClickSlot) {
@@ -426,7 +448,7 @@ window.MesaGames.catan = (() => {
       return `
         <g>
           <polygon
-            class="ct-hex-poly ${canClickSlot && !terrain ? "" : "is-locked"}"
+            class="ct-hex-poly ${canClickSlot ? "" : "is-locked"}"
             data-slot="${slot.id}"
             points="${hexPoints(slot.cx, slot.cy)}"
             fill="${fill}"
@@ -465,11 +487,11 @@ window.MesaGames.catan = (() => {
     const hex = getPlayerColor(ctx.playerName);
 
     return `
-      <div class="ct-modal-backdrop" data-action="close-picker" role="dialog" aria-modal="true">
-        <div class="ct-modal-card" onclick="event.stopPropagation()">
+      <div class="ct-modal-backdrop" data-modal-backdrop="1" role="dialog" aria-modal="true">
+        <div class="ct-modal-card">
           <div class="ct-modal-head">
             <strong>Elige tu ${isCity ? "ciudad" : "casa"} (8 opciones)</strong>
-            <button type="button" class="btn btn-secondary btn-sm" data-action="close-picker">Cerrar</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-modal-close="1">✕</button>
           </div>
           <div class="ct-variants-grid">
             ${variants.map((v, idx) => `
@@ -555,7 +577,7 @@ window.MesaGames.catan = (() => {
         </div>
       `;
     } else if (phase === "pieces") {
-      const readyCount = players.filter((n) => customizations[n]?.ready).length;
+      const readyCount = players.filter((n) => customizations[n] && customizations[n].ready).length;
       const everyoneReady = allPlayersReady(players, customizations);
 
       const cardsHtml = players.map((name) => {
@@ -621,7 +643,7 @@ window.MesaGames.catan = (() => {
       `;
     } else {
       const board = state.board || { tiles: Array(19).fill(null), completed: false, turnDraft: null };
-      const tiles = board.tiles || Array(19).fill(null);
+      const tiles = normalizeTiles(board.tiles);
       const draft = board.turnDraft;
       const isTurnDraft = state.boardType === "custom" && state.createMode === "turns" && draft;
 
@@ -629,7 +651,7 @@ window.MesaGames.catan = (() => {
       let sideHtml = "";
 
       if (state.boardType === "custom" && state.createMode === "solo_admin") {
-        canClickSlot = isAdmin && !board.completed;
+        canClickSlot = isAdmin;
         sideHtml = `
           <strong>Losetas (Solo Admin)</strong>
           <div class="ct-palette-grid">
@@ -641,7 +663,7 @@ window.MesaGames.catan = (() => {
           </div>
         `;
       } else if (state.boardType === "custom" && state.createMode === "together") {
-        canClickSlot = !board.completed;
+        canClickSlot = true;
         sideHtml = `
           <strong>Losetas (Todos juntos)</strong>
           <div class="ct-palette-grid">
@@ -662,6 +684,8 @@ window.MesaGames.catan = (() => {
         const myRoll = rolls[ctx.playerName];
         const canRoll = draft.status === "rolls" && contenders.includes(ctx.playerName) && typeof myRoll !== "number" && !rollingLocal;
         canClickSlot = draft.status === "drafting" && currentTurnName === ctx.playerName;
+        const diceFace = typeof myRoll === "number" ? myRoll : localDiceValue;
+        const diceColor = getPlayerColor(ctx.playerName);
 
         const rollsRows = players.map((name) => {
           const rVal = rolls[name];
@@ -681,8 +705,16 @@ window.MesaGames.catan = (() => {
           <div class="ct-roll-list">${rollsRows}</div>
           ${draft.status === "rolls" ? `
             <div class="ct-my-dice-box">
-              <div class="ct-muted">Tu dado</div>
-              <strong id="ct-my-dice-val" style="font-size:1.6rem;">${typeof myRoll === "number" ? myRoll : (localDiceValue ?? "-")}</strong>
+              <div class="ct-dice-scene" aria-hidden="true">
+                <div class="ct-dice-cube ${rollingLocal ? "is-rolling" : ""}" style="transform:${DICE_ROTATIONS[diceFace] || DICE_ROTATIONS[1]};--dice-bg:${diceColor};">
+                  <div class="ct-dice-face ct-face-1">1</div>
+                  <div class="ct-dice-face ct-face-2">2</div>
+                  <div class="ct-dice-face ct-face-3">3</div>
+                  <div class="ct-dice-face ct-face-4">4</div>
+                  <div class="ct-dice-face ct-face-5">5</div>
+                  <div class="ct-dice-face ct-face-6">6</div>
+                </div>
+              </div>
               <button type="button" class="btn btn-primary btn-sm" data-action="roll-order-dice" ${!canRoll ? "disabled" : ""}>
                 ${typeof myRoll === "number" ? `Ya tiraste (${myRoll})` : (rollingLocal ? "Lanzando..." : "Lanzar mi dado")}
               </button>
@@ -692,7 +724,7 @@ window.MesaGames.catan = (() => {
             <div class="ct-muted">Turno de: <strong>${currentTurnName}</strong></div>
             <div class="ct-palette-grid">
               ${Object.entries(TERRAIN_META).map(([k, m]) => {
-                const rem = remaining[k] ?? 0;
+                const rem = remaining[k] != null ? remaining[k] : 0;
                 return `
                   <button type="button" class="ct-palette-btn ${activeTile === k ? "is-active" : ""}" data-action="draft-tile" data-tile="${k}" ${currentTurnName !== ctx.playerName || rem <= 0 ? "disabled" : ""}>
                     <span class="ct-swatch" style="background:${m.fill};"></span>${m.label} (${rem})
@@ -721,6 +753,9 @@ window.MesaGames.catan = (() => {
       `;
     }
 
+    const modalHtml = renderPieceModal(customizations);
+    document.body.style.overflow = modalHtml ? "hidden" : "";
+
     ctx.container.innerHTML = `
       <div class="ct-panel">
         <div class="ct-top">
@@ -733,11 +768,11 @@ window.MesaGames.catan = (() => {
         <div class="ct-stepper">${stepperHtml}</div>
         ${bodyHtml}
       </div>
-      ${renderPieceModal(customizations)}
+      ${modalHtml}
     `;
 
     bindDelegatedEvents();
-    setStatus(`Catán · ${steps[activeIdx]?.label || phase}`);
+    setStatus(`Catán · ${steps[activeIdx] ? steps[activeIdx].label : phase}`);
   }
 
   function bindDelegatedEvents() {
@@ -745,6 +780,19 @@ window.MesaGames.catan = (() => {
     listenersBound = true;
 
     ctx.container.addEventListener("click", async (e) => {
+      if (e.target.closest("[data-modal-close]")) {
+        openPicker = null;
+        render();
+        return;
+      }
+
+      const backdrop = e.target.closest("[data-modal-backdrop]");
+      if (backdrop && e.target === backdrop) {
+        openPicker = null;
+        render();
+        return;
+      }
+
       const actionEl = e.target.closest("[data-action]");
       if (actionEl) {
         const action = actionEl.dataset.action;
@@ -758,8 +806,8 @@ window.MesaGames.catan = (() => {
         } else if (action === "go-phase" && ctx.isAdmin) {
           const nextPhase = actionEl.dataset.phase;
           if (nextPhase === "ready") {
-            const players = Object.keys(roomData?.players || {});
-            if (!allPlayersReady(players, state?.customizations)) return;
+            const players = Object.keys((roomData && roomData.players) || {});
+            if (!allPlayersReady(players, state && state.customizations)) return;
           }
           await patchState({ phase: nextPhase });
         } else if (action === "enter-board" && ctx.isAdmin) {
@@ -768,25 +816,44 @@ window.MesaGames.catan = (() => {
           if (actionEl.dataset.player !== ctx.playerName) return;
           openPicker = { playerName: ctx.playerName, kind: actionEl.dataset.kind };
           render();
-        } else if (action === "close-picker") {
-          openPicker = null;
-          render();
         } else if (action === "pick-variant") {
-          await ctx.roomRef.child(`catanState/customizations/${ctx.playerName}`).update({
-            [actionEl.dataset.kind]: Number(actionEl.dataset.variant) || 0,
-            ready: false
-          });
+          const kind = actionEl.dataset.kind;
+          const variant = Number(actionEl.dataset.variant) || 0;
+          if (state && state.customizations && state.customizations[ctx.playerName]) {
+            state.customizations[ctx.playerName][kind] = variant;
+            state.customizations[ctx.playerName].ready = false;
+          }
+          render();
+          try {
+            await ctx.roomRef.child(`catanState/customizations/${ctx.playerName}`).update({
+              [kind]: variant,
+              ready: false
+            });
+          } catch (err) {
+            console.error(err);
+            setStatus("Error guardando pieza.");
+          }
         } else if (action === "toggle-ready") {
           const pName = actionEl.dataset.player;
           if (pName !== ctx.playerName) return;
-          const current = Boolean(state?.customizations?.[pName]?.ready);
+          const current = Boolean(state && state.customizations && state.customizations[pName] && state.customizations[pName].ready);
           if (!current) openPicker = null;
-          await ctx.roomRef.child(`catanState/customizations/${pName}/ready`).set(!current);
+          try {
+            await ctx.roomRef.child(`catanState/customizations/${pName}/ready`).set(!current);
+          } catch (err) {
+            console.error(err);
+            setStatus("Error confirmando piezas.");
+          }
         } else if (action === "select-brush") {
           selectedBrush = actionEl.dataset.tile;
           render();
         } else if (action === "draft-tile") {
-          await ctx.roomRef.child("catanState/board/turnDraft/selectedTile").set(actionEl.dataset.tile);
+          try {
+            await ctx.roomRef.child("catanState/board/turnDraft/selectedTile").set(actionEl.dataset.tile);
+          } catch (err) {
+            console.error(err);
+            setStatus("Error seleccionando loseta.");
+          }
         } else if (action === "roll-order-dice") {
           await handleRollIndependentDice();
         }
@@ -805,8 +872,9 @@ window.MesaGames.catan = (() => {
     initInFlight = false;
     openPicker = null;
     rollingLocal = false;
-    localDiceValue = null;
+    localDiceValue = 1;
     listenersBound = false;
+    placingSlot = false;
 
     ensurePiecesLoaded().catch((err) => {
       console.error(err);
@@ -824,25 +892,27 @@ window.MesaGames.catan = (() => {
       }
 
       const players = Object.keys(data.players || {});
-      const customizations = { ...(data.catanState.customizations || {}) };
+      const customizations = Object.assign({}, data.catanState.customizations || {});
       players.forEach((name) => {
         if (!customizations[name]) customizations[name] = { house: 0, city: 0, ready: false };
       });
 
-      state = { ...data.catanState, customizations };
+      state = Object.assign({}, data.catanState, { customizations });
       render();
     });
   }
 
   function destroy() {
+    document.body.style.overflow = "";
     if (ctx && roomListener) ctx.roomRef.off("value", roomListener);
     roomListener = null;
     roomData = null;
     state = null;
     openPicker = null;
     rollingLocal = false;
-    localDiceValue = null;
+    localDiceValue = 1;
     listenersBound = false;
+    placingSlot = false;
     initInFlight = false;
     ctx = null;
   }
