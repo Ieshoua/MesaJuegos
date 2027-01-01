@@ -159,37 +159,62 @@
   cursor: default;
 }
 
-.ct-variants-picker {
+/* Modal emergente a pantalla completa para casas y ciudades */
+.ct-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.85);
+  backdrop-filter: blur(4px);
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ct-modal-card {
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow-y: auto;
   background: #0f172a;
-  border: 1px solid #14b8a6;
-  border-radius: 12px;
-  padding: 12px;
+  border: 2px solid #14b8a6;
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+}
+
+.ct-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
 }
 
 .ct-variants-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-top: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px;
 }
 
 .ct-variant-btn {
   background: #020617;
   border: 1.5px solid #334155;
-  border-radius: 8px;
-  padding: 8px 4px;
+  border-radius: 10px;
+  padding: 10px 6px;
   color: #e2e8f0;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  font-size: 0.72rem;
+  gap: 6px;
+  font-size: 0.78rem;
 }
 
 .ct-variant-btn.is-active {
   border-color: #14b8a6;
-  background: rgba(20, 184, 166, 0.2);
+  background: rgba(20, 184, 166, 0.22);
 }
 
 .ct-actions {
@@ -207,7 +232,7 @@
 
 .ct-board-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 240px;
+  grid-template-columns: minmax(0, 1fr) 260px;
   gap: 16px;
   align-items: start;
   margin-top: 12px;
@@ -286,16 +311,33 @@
 .ct-roll-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 0.8rem;
+  gap: 5px;
+  font-size: 0.82rem;
 }
 
 .ct-roll-row {
   display: flex;
   justify-content: space-between;
-  padding: 5px 8px;
-  border-radius: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 7px;
   background: #0f172a;
+  border: 1px solid #1e293b;
+}
+
+.ct-roll-row.is-winner {
+  border-color: #14b8a6;
+}
+
+.ct-my-dice-box {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
 
 @media (max-width: 780px) {
