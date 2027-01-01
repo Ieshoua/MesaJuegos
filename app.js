@@ -36,6 +36,7 @@ let currentPlayer = null;
 let currentColor = null;
 let playerPassword = null;
 let currentGameKey = CATALOG_LIST[0].id;
+let lastRoomData = null;
 let roomRef = null;
 let roomWatchListener = null;
 let roomsListRef = null;
@@ -688,12 +689,49 @@ document.getElementById("form-unirse").addEventListener("submit", async (e) => {
   }
 });
 
+// ====================== CAMBIAR JUEGO EN SALA ======================
+async function cambiarJuegoEnSala(nextGameId, nextMaxPlayers) {
+  if (!roomRef || !currentRoom) return;
+  const cfg = GAMES_CATALOG[nextGameId] || CATALOG_LIST[0];
+  const playersCount = Object.keys(lastRoomData?.players || {}).length;
+  const minAllowed = Number(cfg.minPlayers) || 1;
+  const maxAllowed = Number(cfg.maxPlayers) || 12;
+  const desiredMax = Number(nextMaxPlayers) || maxAllowed;
+  const clampedMax = Math.max(minAllowed, Math.min(maxAllowed, desiredMax));
+
+  if (playersCount > clampedMax) {
+    const statusEl = document.getElementById("estado-movimiento");
+    if (statusEl) {
+      statusEl.textContent = `Hay ${playersCount} jugadores conectados; sube el límite a al menos ${playersCount} para ${cfg.name}.`;
+    }
+    return;
+  }
+
+  await roomRef.update({
+    game: cfg.id,
+    gameName: cfg.name,
+    maxPlayers: clampedMax,
+    matchStarted: false,
+    jugando: false,
+    formasState: null,
+    serpientesState: null,
+    catanXdState: null,
+    gameState: null
+  });
+}
+
 // ====================== SALA DE ESPERA Y CARGADOR ======================
-function renderWaitingRoom(container, roomData, isAdmin, onStart) {
+function renderWaitingRoom(container, roomData, isAdmin, onStart, onChangeGame) {
   const players = Object.keys(roomData.players || {});
   const maxPlayers = roomData.maxPlayers || 2;
   const isFull = players.length >= maxPlayers;
-  const gameName = roomData.gameName || roomData.game;
+  const activeGameId = roomData.game || CATALOG_LIST[0].id;
+  const gameCfg = GAMES_CATALOG[activeGameId] || CATALOG_LIST[0];
+  const gameName = roomData.gameName || gameCfg.name;
+
+  const gameOptions = CATALOG_LIST.map((g) =>
+    `<option value="${g.id}" ${g.id === activeGameId ? "selected" : ""}>${g.name} (${g.minPlayers}–${g.maxPlayers})</option>`
+  ).join("");
 
   container.innerHTML = `
     <div style="background:#0f172a;border:1px solid #1e293b;border-radius:16px;padding:24px;max-width:520px;margin:0 auto;color:#f8fafc;text-align:center;">
@@ -712,6 +750,17 @@ function renderWaitingRoom(container, roomData, isAdmin, onStart) {
       </div>
 
       ${isAdmin ? `
+        <div style="background:#020617;border:1px solid #1e293b;border-radius:12px;padding:14px;margin-bottom:16px;text-align:left;">
+          <div style="font-size:0.85rem;color:#cbd5e1;font-weight:600;margin-bottom:8px;">Cambiar juego de la sala</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <select id="select-sala-juego" style="flex:1;min-width:180px;padding:9px 10px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;">
+              ${gameOptions}
+            </select>
+            <select id="select-sala-max" style="width:135px;padding:9px 10px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;"></select>
+            <button id="btn-aplicar-juego" type="button" class="btn btn-secondary btn-sm">Aplicar</button>
+          </div>
+        </div>
+
         <div style="display:flex;flex-direction:column;gap:10px;align-items:center;">
           <button id="btn-admin-iniciar" type="button" class="btn btn-primary" ${!isFull ? "disabled" : ""}>
             ${isFull ? "Iniciar partida" : `Esperando (${players.length}/${maxPlayers})`}
@@ -730,6 +779,34 @@ function renderWaitingRoom(container, roomData, isAdmin, onStart) {
   if (isAdmin) {
     const startBtn = container.querySelector("#btn-admin-iniciar");
     const forceChk = container.querySelector("#chk-forzar-inicio");
+    const gameSelect = container.querySelector("#select-sala-juego");
+    const maxSelect = container.querySelector("#select-sala-max");
+    const applyBtn = container.querySelector("#btn-aplicar-juego");
+
+    const syncMaxOptions = () => {
+      if (!gameSelect || !maxSelect) return;
+      const cfg = GAMES_CATALOG[gameSelect.value] || CATALOG_LIST[0];
+      const minP = Number(cfg.minPlayers) || 1;
+      const maxP = Number(cfg.maxPlayers) || 12;
+      const currentMax = Number(roomData.maxPlayers) || maxP;
+      maxSelect.innerHTML = "";
+      for (let n = minP; n <= maxP; n++) {
+        const opt = document.createElement("option");
+        opt.value = n;
+        opt.textContent = `${n} jugadores`;
+        maxSelect.appendChild(opt);
+      }
+      maxSelect.value = String(Math.max(minP, Math.min(maxP, currentMax)));
+    };
+
+    if (gameSelect && maxSelect) {
+      syncMaxOptions();
+      gameSelect.onchange = syncMaxOptions;
+    }
+
+    if (applyBtn && gameSelect && maxSelect && typeof onChangeGame === "function") {
+      applyBtn.onclick = () => onChangeGame(gameSelect.value, Number(maxSelect.value));
+    }
 
     if (forceChk && startBtn) {
       forceChk.onchange = () => {
@@ -762,6 +839,7 @@ function cleanupRoomWatchers() {
   }
   roomWatchListener = null;
   roomRef = null;
+  lastRoomData = null;
 }
 
 async function iniciarPartida() {
@@ -776,18 +854,18 @@ async function iniciarPartida() {
 
   const boardWrapper = document.querySelector(".board-wrapper");
   const gameInfo = document.querySelector(".game-info");
-  const gameCfg = GAMES_CATALOG[currentGameKey] || CATALOG_LIST[0];
+  const initialCfg = GAMES_CATALOG[currentGameKey] || CATALOG_LIST[0];
 
   cleanupRoomWatchers();
   mountRoomChat(currentRoom);
 
-  setActiveGameStylesheet(gameCfg.style);
+  setActiveGameStylesheet(initialCfg.style);
   boardWrapper.innerHTML = `<div id="custom-game-root" style="width:100%;"></div>`;
-  gameInfo.innerHTML = `<p id="estado-movimiento" class="status">Sincronizando ${gameCfg.name}...</p>`;
+  gameInfo.innerHTML = `<p id="estado-movimiento" class="status">Sincronizando ${initialCfg.name}...</p>`;
 
   try {
-    await loadScriptOnce(gameCfg.script);
-    const mod = window.MesaGames && window.MesaGames[currentGameKey];
+    await loadScriptOnce(initialCfg.script);
+    let mod = window.MesaGames && window.MesaGames[currentGameKey];
     if (!mod || typeof mod.mount !== "function") {
       throw new Error(`El módulo ${currentGameKey} no registró mount()`);
     }
@@ -796,12 +874,15 @@ async function iniciarPartida() {
     roomRef = db.ref(`rooms/${currentRoom}`);
 
     let mountedGame = false;
+    let activeGameKey = currentGameKey;
+    let switchingGame = false;
     const rootEl = document.getElementById("custom-game-root");
     const statusEl = document.getElementById("estado-movimiento");
 
-    roomWatchListener = roomRef.on("value", (snap) => {
+    roomWatchListener = roomRef.on("value", async (snap) => {
       const data = snap.val();
       if (!data) return;
+      lastRoomData = data;
 
       const myEntry = data.players && data.players[currentPlayer];
       if (myEntry && myEntry.color) {
@@ -809,12 +890,47 @@ async function iniciarPartida() {
         document.getElementById("info-jugador").textContent = ` | Tú: ${currentPlayer} (${currentColor})`;
       }
 
+      const nextGameKey = data.game && GAMES_CATALOG[data.game] ? data.game : CATALOG_LIST[0].id;
+      if (nextGameKey !== activeGameKey && !switchingGame) {
+        switchingGame = true;
+        try {
+          if (mountedGame && activeGameModule && typeof activeGameModule.destroy === "function") {
+            activeGameModule.destroy();
+            mountedGame = false;
+          }
+          if (window.MesaDado && typeof window.MesaDado.desmontar === "function") {
+            window.MesaDado.desmontar();
+          } else if (window.MesaDado && typeof window.MesaDado.cerrar === "function") {
+            window.MesaDado.cerrar();
+          }
+
+          const nextCfg = GAMES_CATALOG[nextGameKey] || CATALOG_LIST[0];
+          currentGameKey = nextGameKey;
+          activeGameKey = nextGameKey;
+          setActiveGameStylesheet(nextCfg.style);
+          await loadScriptOnce(nextCfg.script);
+          mod = window.MesaGames && window.MesaGames[nextGameKey];
+          if (!mod || typeof mod.mount !== "function") {
+            throw new Error(`El módulo ${nextGameKey} no registró mount()`);
+          }
+          activeGameModule = mod;
+          if (statusEl) statusEl.textContent = `Cambiado a ${nextCfg.name}.`;
+        } catch (err) {
+          console.error(err);
+          if (statusEl) statusEl.textContent = "Error al cambiar de juego: " + err.message;
+          return;
+        } finally {
+          switchingGame = false;
+        }
+      }
+
+      const gameCfg = GAMES_CATALOG[activeGameKey] || CATALOG_LIST[0];
       const isAdmin = data.admin === currentPlayer;
       const matchStarted = Boolean(data.matchStarted);
 
       if (!matchStarted) {
-        if (mountedGame && typeof mod.destroy === "function") {
-          mod.destroy();
+        if (mountedGame && activeGameModule && typeof activeGameModule.destroy === "function") {
+          activeGameModule.destroy();
           mountedGame = false;
         }
         if (window.MesaDado && typeof window.MesaDado.desmontar === "function") {
@@ -824,23 +940,29 @@ async function iniciarPartida() {
         }
         if (statusEl) statusEl.textContent = "Sala en espera de jugadores.";
 
-        renderWaitingRoom(rootEl, data, isAdmin, async () => {
-          if (!isAdmin) return;
-          await roomRef.update({
-            formasState: null,
-            serpientesState: null,
-            catanXdState: null,
-            gameState: null,
-            matchStarted: true,
-            jugando: true
-          });
-        });
+        renderWaitingRoom(
+          rootEl,
+          data,
+          isAdmin,
+          async () => {
+            if (!isAdmin) return;
+            await roomRef.update({
+              formasState: null,
+              serpientesState: null,
+              catanXdState: null,
+              gameState: null,
+              matchStarted: true,
+              jugando: true
+            });
+          },
+          cambiarJuegoEnSala
+        );
         return;
       }
 
-      if (!mountedGame) {
+      if (!mountedGame && activeGameModule && typeof activeGameModule.mount === "function") {
         mountedGame = true;
-        mod.mount({
+        activeGameModule.mount({
           container: rootEl,
           statusEl,
           db,
