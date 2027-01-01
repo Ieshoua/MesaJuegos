@@ -1,12 +1,12 @@
 // ====================== CONFIGURACIÓN FIREBASE ======================
 const firebaseConfig = {
-  apiKey: "AIzaSyBkiMJlP6c5yE3HNYin921mf5RiatBGXd0",
-  authDomain: "mesajuego-dfb6d.firebaseapp.com",
-  databaseURL: "https://mesajuego-dfb6d-default-rtdb.firebaseio.com",
-  projectId: "mesajuego-dfb6d",
-  storageBucket: "mesajuego-dfb6d.firebasestorage.app",
-  messagingSenderId: "539432015838",
-  appId: "1:539432015838:web:d99802ef2ca0c05ee36f4f"
+  apiKey: "AIzaSyADdlyS2xwu7PW64dg4jM-L_OHwcnzAv4M",
+  authDomain: "base-intento-1.firebaseapp.com",
+  databaseURL: "https://base-intento-1-default-rtdb.firebaseio.com",
+  projectId: "base-intento-1",
+  storageBucket: "base-intento-1.firebasestorage.app",
+  messagingSenderId: "742472198405",
+  appId: "1:742472198405:web:eebe6d5d78dc0c42916f6c"
 };
 
 firebase.initializeApp(firebaseConfig);
@@ -469,12 +469,10 @@ document.getElementById("btn-unirse").addEventListener("click", () => {
 
   roomsListRef.on("value", (snap) => {
     const rooms = snap.val() || {};
-
     const roomIds = Object.keys(rooms).filter((roomId) => {
       const room = rooms[roomId] || {};
       return room.hidden !== true && room.reserved !== true;
     });
-
     listEl.innerHTML = "";
 
     if (roomIds.length === 0) {
@@ -578,7 +576,6 @@ document.getElementById("form-crear").addEventListener("submit", async (e) => {
       return;
     }
 
-    // Al crear la sala
     const initialPayload = {
       password: salaPass,
       admin: nombre,
@@ -587,6 +584,7 @@ document.getElementById("form-crear").addEventListener("submit", async (e) => {
       maxPlayers,
       matchStarted: false,
       jugando: false,
+      createdAt: Date.now(),
       players: {
         [nombre]: { password: nombrePass, color }
       }
@@ -834,8 +832,7 @@ async function iniciarPartida() {
             catanXdState: null,
             gameState: null,
             matchStarted: true,
-            jugando: true,
-            startedAt: Date.now()
+            jugando: true
           });
         });
         return;
@@ -867,9 +864,11 @@ async function salirDePartida() {
   if (!currentRoom || !currentPlayer) return;
 
   try {
+    const roomSnap = await db.ref(`rooms/${currentRoom}`).once("value");
+    const roomData = roomSnap.val() || {};
     await db.ref(`rooms/${currentRoom}/players/${currentPlayer}`).remove();
     const snap = await db.ref(`rooms/${currentRoom}/players`).once("value");
-    if (!snap.exists() || Object.keys(snap.val() || {}).length === 0) {
+    if (!roomData.reserved && (!snap.exists() || Object.keys(snap.val() || {}).length === 0)) {
       await db.ref(`rooms/${currentRoom}`).remove();
     }
   } catch (e) {
@@ -887,6 +886,7 @@ async function salirDePartida() {
 
   showScreen("menu-screen");
 }
+
 selectGameForRoom(CATALOG_LIST[0].id);
 hydrateColorPickers();
 setColorPickerValue("crear-color", "white", false);
