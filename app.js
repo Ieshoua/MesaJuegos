@@ -581,7 +581,6 @@ document.getElementById("form-crear").addEventListener("submit", async (e) => {
       maxPlayers,
       matchStarted: false,
       status: "waiting",
-      createdAt: Date.now(),
       players: {
         [nombre]: { password: nombrePass, color }
       }
