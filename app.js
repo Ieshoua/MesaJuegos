@@ -1,12 +1,12 @@
 // ====================== CONFIGURACIÓN FIREBASE ======================
 const firebaseConfig = {
-  apiKey: "AIzaSyADdlyS2xwu7PW64dg4jM-L_OHwcnzAv4M",
-  authDomain: "base-intento-1.firebaseapp.com",
-  databaseURL: "https://base-intento-1-default-rtdb.firebaseio.com",
-  projectId: "base-intento-1",
-  storageBucket: "base-intento-1.firebasestorage.app",
-  messagingSenderId: "742472198405",
-  appId: "1:742472198405:web:eebe6d5d78dc0c42916f6c"
+  apiKey: "AIzaSyBkiMJlP6c5yE3HNYin921mf5RiatBGXd0",
+  authDomain: "mesajuego-dfb6d.firebaseapp.com",
+  databaseURL: "https://mesajuego-dfb6d-default-rtdb.firebaseio.com",
+  projectId: "mesajuego-dfb6d",
+  storageBucket: "mesajuego-dfb6d.firebasestorage.app",
+  messagingSenderId: "539432015838",
+  appId: "1:539432015838:web:d99802ef2ca0c05ee36f4f"
 };
 
 firebase.initializeApp(firebaseConfig);
