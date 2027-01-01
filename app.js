@@ -37,6 +37,7 @@ let currentColor = null;
 let playerPassword = null;
 let currentGameKey = CATALOG_LIST[0].id;
 let lastRoomData = null;
+let latestPublicRooms = {};
 let roomRef = null;
 let roomWatchListener = null;
 let roomsListRef = null;
@@ -188,6 +189,19 @@ function clearErrors() {
 function setJoinError(msg) {
   const el = document.getElementById("unirse-error");
   if (el) el.textContent = msg || "";
+}
+
+function showRoomNotFoundModal(roomId) {
+  const modal = document.getElementById("sala-no-existe-modal");
+  const text = document.getElementById("sala-no-existe-texto");
+  if (text) {
+    text.textContent = `No existe esa sala ("${roomId}"). Verifica el nombre o pídele al anfitrión que la cree.`;
+  }
+  modal?.classList.remove("hidden");
+}
+
+function hideRoomNotFoundModal() {
+  document.getElementById("sala-no-existe-modal")?.classList.add("hidden");
 }
 
 function sessionKey(room) {
@@ -443,6 +457,7 @@ document.getElementById("btn-cancelar-unirse").addEventListener("click", () => {
     roomsListRef.off();
     roomsListRef = null;
   }
+  hideRoomNotFoundModal();
   showScreen("lobby-screen");
 });
 
@@ -452,116 +467,177 @@ document.getElementById("btn-cerrar-join-box").addEventListener("click", () => {
   setJoinError("");
 });
 
-document.getElementById("btn-abrir-sala-oculta")?.addEventListener("click", () => {
-  clearErrors();
-  document.querySelectorAll(".room-card").forEach(c => c.classList.remove("selected"));
-
-  const salaInput = document.getElementById("unirse-sala");
-  const joinBox = document.getElementById("join-form-box");
-  if (salaInput) {
-    salaInput.value = "";
-    salaInput.readOnly = false;
-  }
-  document.getElementById("selected-room-name").textContent = "Sala oculta";
-  document.getElementById("taken-names-list").textContent = "Se mostrará al conectar";
-  document.getElementById("unirse-sala-pass").value = "";
-  document.getElementById("unirse-nombre").value = "";
-  document.getElementById("unirse-nombre-pass").value = "";
-
-  hydrateColorPickers();
-  setColorPickerValue("unirse-color", document.getElementById("unirse-color")?.value || "white", false);
-  joinBox?.classList.remove("hidden");
-  salaInput?.focus();
+document.getElementById("btn-cerrar-modal-sala")?.addEventListener("click", hideRoomNotFoundModal);
+document.getElementById("sala-no-existe-modal")?.addEventListener("click", (e) => {
+  if (e.target.id === "sala-no-existe-modal") hideRoomNotFoundModal();
 });
 
 document.getElementById("btn-salir").addEventListener("click", salirDePartida);
 
-// ====================== TARJETAS DE SALAS (UNIRSE) ======================
-document.getElementById("btn-unirse").addEventListener("click", () => {
-  clearErrors();
-  const joinBox = document.getElementById("join-form-box");
-  joinBox.classList.add("hidden");
-  hydrateColorPickers();
-  showScreen("unirse-screen");
+// ====================== TARJETAS Y BUSCADOR DE SALAS ======================
+function openJoinBoxForRoom(roomId, roomData) {
+  const players = (roomData && roomData.players) || {};
+  const names = Object.keys(players);
+  const gameCfg = GAMES_CATALOG[(roomData && roomData.game) || CATALOG_LIST[0].id] || CATALOG_LIST[0];
+  const maxPlayers = Number(roomData && roomData.maxPlayers) || gameCfg.maxPlayers;
+  const isFull = names.length >= maxPlayers;
 
+  const joinBox = document.getElementById("join-form-box");
+  document.getElementById("unirse-sala").value = roomId;
+  document.getElementById("selected-room-name").textContent = roomId;
+  document.getElementById("taken-names-list").innerHTML = names.length
+    ? names.map(n => `<span>${n}</span>`).join("")
+    : "Ninguno";
+
+  hydrateColorPickers();
+  const saved = loadSession(roomId);
+  if (saved && players[saved.player] && players[saved.player].password === saved.pass) {
+    document.getElementById("unirse-nombre").value = saved.player;
+    document.getElementById("unirse-nombre-pass").value = saved.pass;
+    setColorPickerValue("unirse-color", saved.color || "white", false);
+  } else {
+    setColorPickerValue("unirse-color", document.getElementById("unirse-color").value || "white", false);
+  }
+
+  clearErrors();
+  joinBox.classList.remove("hidden");
+  setJoinError(isFull ? "Esta sala está llena (puedes reentrar con tu nombre si ya estabas)." : "");
+  document.getElementById("unirse-sala-pass")?.focus();
+}
+
+function renderRoomsList() {
   const listEl = document.getElementById("rooms-list");
   const emptyEl = document.getElementById("rooms-empty");
+  if (!listEl || !emptyEl) return;
+
+  const query = (document.getElementById("buscar-sala-input")?.value || "").trim().toLowerCase();
+  const selectedRoom = document.getElementById("unirse-sala")?.value || "";
+
+  const roomIds = Object.keys(latestPublicRooms)
+    .filter((roomId) => {
+      const room = latestPublicRooms[roomId] || {};
+      if (room.hidden === true || room.reserved === true) return false;
+      if (!query) return true;
+      const gameName = String(room.gameName || room.game || "").toLowerCase();
+      return roomId.toLowerCase().includes(query) || gameName.includes(query);
+    });
+
+  listEl.innerHTML = "";
+
+  if (roomIds.length === 0) {
+    emptyEl.textContent = query
+      ? `No hay salas visibles que coincidan con "${query}". Usa Buscar para intentar entrar por nombre exacto.`
+      : "No hay partidas creadas todavía.";
+    return;
+  }
+
+  emptyEl.textContent = query
+    ? `Resultados para "${query}" (o pulsa Buscar para sala exacta/oculta):`
+    : "Selecciona una partida para entrar:";
+
+  roomIds.forEach((roomId) => {
+    const room = latestPublicRooms[roomId] || {};
+    const players = room.players || {};
+    const names = Object.keys(players);
+    const gameKey = room.game || CATALOG_LIST[0].id;
+    const gameCfg = GAMES_CATALOG[gameKey] || CATALOG_LIST[0];
+    const gameName = room.gameName || gameCfg.name;
+    const maxPlayers = room.maxPlayers || gameCfg.maxPlayers;
+    const isPlaying = Boolean(room.jugando ?? room.matchStarted);
+
+    const card = document.createElement("div");
+    card.className = "room-card";
+    if (selectedRoom === roomId) {
+      card.classList.add("selected");
+    }
+
+    card.innerHTML = `
+      <div class="room-card-title">${roomId}</div>
+      <div class="room-card-game">${gameName}</div>
+      <div class="room-card-footer">
+        <span>${names.length}/${maxPlayers}</span>
+        <span class="led-badge">
+          <span class="led ${isPlaying ? "playing" : "waiting"}"></span>
+          ${isPlaying ? "Jugando" : "En espera"}
+        </span>
+      </div>
+    `;
+
+    card.addEventListener("click", () => {
+      document.querySelectorAll(".room-card").forEach(c => c.classList.remove("selected"));
+      card.classList.add("selected");
+      const searchInput = document.getElementById("buscar-sala-input");
+      if (searchInput) searchInput.value = roomId;
+      openJoinBoxForRoom(roomId, room);
+    });
+
+    listEl.appendChild(card);
+  });
+}
+
+async function buscarSalaPorNombre() {
+  const searchInput = document.getElementById("buscar-sala-input");
+  const roomId = (searchInput?.value || "").trim();
+
+  if (!roomId) {
+    setJoinError("");
+    renderRoomsList();
+    searchInput?.focus();
+    return;
+  }
+
+  const err = validateInput(roomId, "Nombre de sala");
+  if (err) {
+    showRoomNotFoundModal(roomId);
+    return;
+  }
+
+  const searchBtn = document.getElementById("btn-buscar-sala");
+  if (searchBtn) searchBtn.disabled = true;
+
+  try {
+    const snap = await db.ref("rooms/" + roomId).once("value");
+    if (!snap.exists()) {
+      document.getElementById("join-form-box")?.classList.add("hidden");
+      showRoomNotFoundModal(roomId);
+      return;
+    }
+
+    const roomData = snap.val() || {};
+    openJoinBoxForRoom(roomId, roomData);
+  } catch (error) {
+    console.error("Error buscando sala:", error);
+    showRoomNotFoundModal(roomId);
+  } finally {
+    if (searchBtn) searchBtn.disabled = false;
+  }
+}
+
+document.getElementById("buscar-sala-input")?.addEventListener("input", renderRoomsList);
+document.getElementById("buscar-sala-input")?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    buscarSalaPorNombre();
+  }
+});
+document.getElementById("btn-buscar-sala")?.addEventListener("click", buscarSalaPorNombre);
+
+document.getElementById("btn-unirse").addEventListener("click", () => {
+  clearErrors();
+  hideRoomNotFoundModal();
+  const joinBox = document.getElementById("join-form-box");
+  joinBox.classList.add("hidden");
+  const searchInput = document.getElementById("buscar-sala-input");
+  if (searchInput) searchInput.value = "";
+  hydrateColorPickers();
+  showScreen("unirse-screen");
 
   if (roomsListRef) roomsListRef.off();
   roomsListRef = db.ref("rooms");
 
   roomsListRef.on("value", (snap) => {
-    const rooms = snap.val() || {};
-    const roomIds = Object.keys(rooms).filter((roomId) => {
-      const room = rooms[roomId] || {};
-      return room.hidden !== true && room.reserved !== true;
-    });
-    listEl.innerHTML = "";
-
-    if (roomIds.length === 0) {
-      emptyEl.textContent = "No hay partidas creadas todavía.";
-      return;
-    }
-
-    emptyEl.textContent = "Selecciona una partida para entrar:";
-
-    roomIds.forEach((roomId) => {
-      const room = rooms[roomId] || {};
-      const players = room.players || {};
-      const names = Object.keys(players);
-      const gameKey = room.game || CATALOG_LIST[0].id;
-      const gameCfg = GAMES_CATALOG[gameKey] || CATALOG_LIST[0];
-      const gameName = room.gameName || gameCfg.name;
-      const maxPlayers = room.maxPlayers || gameCfg.maxPlayers;
-      const isPlaying = Boolean(room.jugando ?? room.matchStarted);
-      const isFull = names.length >= maxPlayers;
-
-      const card = document.createElement("div");
-      card.className = "room-card";
-      if (document.getElementById("unirse-sala").value === roomId) {
-        card.classList.add("selected");
-      }
-
-      card.innerHTML = `
-        <div class="room-card-title">${roomId}</div>
-        <div class="room-card-game">${gameName}</div>
-        <div class="room-card-footer">
-          <span>${names.length}/${maxPlayers}</span>
-          <span class="led-badge">
-            <span class="led ${isPlaying ? "playing" : "waiting"}"></span>
-            ${isPlaying ? "Jugando" : "En espera"}
-          </span>
-        </div>
-      `;
-
-      card.addEventListener("click", () => {
-        document.querySelectorAll(".room-card").forEach(c => c.classList.remove("selected"));
-        card.classList.add("selected");
-
-        const salaInput = document.getElementById("unirse-sala");
-        salaInput.value = roomId;
-        salaInput.readOnly = true;
-        document.getElementById("selected-room-name").textContent = roomId;
-        document.getElementById("taken-names-list").innerHTML = names.length
-          ? names.map(n => `<span>${n}</span>`).join("")
-          : "Ninguno";
-
-        hydrateColorPickers();
-        const saved = loadSession(roomId);
-        if (saved && players[saved.player] && players[saved.player].password === saved.pass) {
-          document.getElementById("unirse-nombre").value = saved.player;
-          document.getElementById("unirse-nombre-pass").value = saved.pass;
-          setColorPickerValue("unirse-color", saved.color || "white", false);
-        } else {
-          setColorPickerValue("unirse-color", document.getElementById("unirse-color").value || "white", false);
-        }
-
-        joinBox.classList.remove("hidden");
-        setJoinError(isFull ? "Esta sala está llena (puedes reentrar con tu nombre si ya estabas)." : "");
-      });
-
-      listEl.appendChild(card);
-    });
+    latestPublicRooms = snap.val() || {};
+    renderRoomsList();
   }, (err) => {
     setJoinError("Error leyendo salas: " + err.message);
   });
@@ -636,14 +712,14 @@ document.getElementById("form-unirse").addEventListener("submit", async (e) => {
   clearErrors();
 
   const salaEl = document.getElementById("unirse-sala");
-  const sala = ((salaEl && salaEl.value) || document.getElementById("selected-room-name")?.textContent || "").trim();
+  const sala = ((salaEl && salaEl.value) || document.getElementById("buscar-sala-input")?.value || "").trim();
   const salaPass = document.getElementById("unirse-sala-pass").value;
   const nombre = (document.getElementById("unirse-nombre").value || "").trim();
   const nombrePass = document.getElementById("unirse-nombre-pass").value;
   const color = document.getElementById("unirse-color").value || "white";
 
-  if (!sala || sala === "-" || sala === "Sala oculta") {
-    setJoinError("Escribe o selecciona primero una sala.");
+  if (!sala) {
+    setJoinError("Busca o selecciona primero una sala.");
     return;
   }
 
@@ -665,7 +741,8 @@ document.getElementById("form-unirse").addEventListener("submit", async (e) => {
     setJoinError("Conectando con la sala...");
     const roomSnap = await db.ref("rooms/" + sala).once("value");
     if (!roomSnap.exists()) {
-      setJoinError("La sala no existe o fue eliminada.");
+      document.getElementById("join-form-box")?.classList.add("hidden");
+      showRoomNotFoundModal(sala);
       return;
     }
 
