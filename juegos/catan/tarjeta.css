@@ -1,0 +1,26 @@
+.game-card-catan {
+  background: linear-gradient(160deg, #0f172a 0%, #134e4a 100%);
+}
+
+.catan-preview-hexes {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+}
+
+.catan-hex-chip {
+  width: 24px;
+  height: 24px;
+  clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+  animation: catanHexPulse 2.4s ease-in-out infinite;
+}
+
+.catan-hex-chip:nth-child(2) { animation-delay: 0.2s; }
+.catan-hex-chip:nth-child(3) { animation-delay: 0.4s; }
+.catan-hex-chip:nth-child(4) { animation-delay: 0.6s; }
+
+@keyframes catanHexPulse {
+  0%, 100% { transform: scale(0.92); opacity: 0.8; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
