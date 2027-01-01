@@ -82,7 +82,6 @@ window.MesaCatalogo = [
     renderPreview: () => `
       <div class="game-card-anim se-preview" aria-hidden="true">
         <svg class="se-card-svg" viewBox="0 0 220 76" preserveAspectRatio="none">
-          <!-- Escalera subiendo -->
           <g class="se-ladder-group">
             <line x1="152" y1="66" x2="170" y2="10" stroke="#4ade80" stroke-width="4" stroke-linecap="round" />
             <line x1="176" y1="66" x2="194" y2="10" stroke="#4ade80" stroke-width="4" stroke-linecap="round" />
@@ -90,8 +89,6 @@ window.MesaCatalogo = [
             <line x1="160" y1="40" x2="184" y2="40" stroke="#86efac" stroke-width="2.5" />
             <line x1="164" y1="26" x2="188" y2="26" stroke="#86efac" stroke-width="2.5" />
           </g>
-
-          <!-- Cuerpo de serpiente ondulado bajando -->
           <path
             class="se-snake-body"
             d="M 34 8 C 66 18, 22 32, 58 44 C 86 53, 44 64, 78 70"
@@ -114,30 +111,31 @@ window.MesaCatalogo = [
       </div>
     `
   },
+  //CATAN
   {
-  id: "catan",
-  name: "Catán",
-  tagline: "Preparación de tablero y piezas personalizadas",
-  minPlayers: 2,
-  maxPlayers: 6,
-  script: "juegos/catan/juego.js",
-  style: "juegos/catan/estilo.css",
-  cardCss: "juegos/catan/tarjeta.css",
-  card: {
-    badge: "2–6 Jug.",
-    accent: "#14b8a6",
-    accentSoft: "rgba(20, 184, 166, 0.18)",
-    icon: "⬡"
-  },
-  renderPreview: () => `
-    <div class="game-card-anim game-card-catan" aria-hidden="true">
-      <div class="catan-preview-hexes">
-        <span class="catan-hex-chip" style="background:#22c55e;"></span>
-        <span class="catan-hex-chip" style="background:#eab308;"></span>
-        <span class="catan-hex-chip" style="background:#84cc16;"></span>
-        <span class="catan-hex-chip" style="background:#f97316;"></span>
+    id: "catan",
+    name: "Catán",
+    tagline: "Preparación de tablero y piezas personalizadas",
+    minPlayers: 2,
+    maxPlayers: 6,
+    script: "juegos/catan/juego.js",
+    style: "juegos/catan/estilo.css",
+    cardCss: "juegos/catan/tarjeta.css",
+    card: {
+      badge: "2–6 Jug.",
+      accent: "#14b8a6",
+      accentSoft: "rgba(20, 184, 166, 0.18)",
+      icon: "⬡"
+    },
+    renderPreview: () => `
+      <div class="game-card-anim game-card-catan" aria-hidden="true">
+        <div class="catan-preview-hexes">
+          <span class="catan-hex-chip" style="background:#2f9d41;"></span>
+          <span class="catan-hex-chip" style="background:#57ff62;"></span>
+          <span class="catan-hex-chip" style="background:#fff700;"></span>
+          <span class="catan-hex-chip" style="background:#d68905;"></span>
+        </div>
       </div>
-    </div>
-  `
-}
+    `
+  }
 ];

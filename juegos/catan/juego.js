@@ -12,72 +12,162 @@ window.MesaGames.catan = (() => {
     orange: "#f97316"
   };
 
-  const HOUSE_VARIANTS = [
-    { id: 0, name: "Clásica", path: '<polygon points="24,8 40,22 36,22 36,40 12,40 12,22 8,22"/>' },
-    { id: 1, name: "Torre", path: '<rect x="15" y="12" width="18" height="28" rx="2"/><polygon points="12,14 24,5 36,14"/>' },
-    { id: 2, name: "Cabaña", path: '<polygon points="24,10 42,38 6,38"/>' },
-    { id: 3, name: "Pilar", path: '<path d="M12 40V18l12-10 12 10v22h-8V27h-8v13z"/>' },
-    { id: 4, name: "Capilla", path: '<path d="M24 5l6 9h6v26H12V14h6z"/>' },
-    { id: 5, name: "Búnker", path: '<polygon points="10,20 18,12 30,12 38,20 38,40 10,40"/>' },
-    { id: 6, name: "Pagoda", path: '<path d="M8 18h32l-6-7H14zm4 8h24l-4-6H16zm2 14V26h20v14z"/>' },
-    { id: 7, name: "Cristal", path: '<polygon points="24,5 39,22 32,40 16,40 9,22"/>' }
+  const TERRAIN_META = {
+    wood:    { label: "Bosque",   fill: "#2f9d41", stroke: "#247731", text: "#ffffff", count: 4 },
+    wool:    { label: "Lana",     fill: "#57ff62", stroke: "#42c24a", text: "#0f172a", count: 4 },
+    wheat:   { label: "Paja",     fill: "#fff700", stroke: "#c2bc00", text: "#0f172a", count: 4 },
+    clay:    { label: "Arcilla",  fill: "#d68905", stroke: "#a36804", text: "#ffffff", count: 3 },
+    ore:     { label: "Piedra",   fill: "#adadad", stroke: "#838383", text: "#0f172a", count: 3 },
+    desert:  { label: "Desierto", fill: "#000000", stroke: "#000000", text: "#f8fafc", count: 1 }
+  };
+
+  // 19 hexágonos exactos de TABLERO PRINCIPIANTES.html
+  const HEX_SLOTS = [
+    { id: 0,  cx: -83.1, cy: 0.0,   beginner: "wool" },
+    { id: 1,  cx: -62.4, cy: 36.0,  beginner: "wood" },
+    { id: 2,  cx: -41.6, cy: 72.0,  beginner: "wheat" },
+    { id: 3,  cx: -62.4, cy: -36.0, beginner: "clay" },
+    { id: 4,  cx: -41.6, cy: 0.0,   beginner: "clay" },
+    { id: 5,  cx: -20.8, cy: 36.0,  beginner: "ore" },
+    { id: 6,  cx: 0.0,   cy: 72.0,  beginner: "wheat" },
+    { id: 7,  cx: -41.6, cy: -72.0, beginner: "wheat" },
+    { id: 8,  cx: -20.8, cy: -36.0, beginner: "wood" },
+    { id: 9,  cx: 0.0,   cy: 0.0,   beginner: "desert" },
+    { id: 10, cx: 20.8,  cy: 36.0,  beginner: "clay" },
+    { id: 11, cx: 41.6,  cy: 72.0,  beginner: "ore" },
+    { id: 12, cx: 0.0,   cy: -72.0, beginner: "wood" },
+    { id: 13, cx: 20.8,  cy: -36.0, beginner: "wool" },
+    { id: 14, cx: 41.6,  cy: 0.0,   beginner: "ore" },
+    { id: 15, cx: 62.4,  cy: 36.0,  beginner: "wood" },
+    { id: 16, cx: 41.6,  cy: -72.0, beginner: "wheat" },
+    { id: 17, cx: 62.4,  cy: -36.0, beginner: "wool" },
+    { id: 18, cx: 83.1,  cy: 0.0,   beginner: "wool" }
   ];
 
-  const CITY_VARIANTS = [
-    { id: 0, name: "Clásica", path: '<path d="M6 40V22l12-10 10 8v20H6zm24 0V14l6-6 6 6v26H30z"/>' },
-    { id: 1, name: "Ciudadela", path: '<path d="M8 40V14h6v5h6v-5h8v5h6v-5h6v26H8z"/>' },
-    { id: 2, name: "Doble Torre", path: '<rect x="8" y="10" width="12" height="30"/><rect x="28" y="10" width="12" height="30"/><rect x="18" y="24" width="12" height="16"/>' },
-    { id: 3, name: "Cúpula", path: '<path d="M8 40V26a16 16 0 0 1 32 0v14H8z"/>' },
-    { id: 4, name: "Bastión", path: '<polygon points="6,40 12,16 24,22 36,12 42,40"/>' },
-    { id: 5, name: "Escalonada", path: '<path d="M6 40v-9h10v-9h10v-9h16v27H6z"/>' },
-    { id: 6, name: "Aguja", path: '<polygon points="16,4 24,40 8,40"/><polygon points="34,12 42,40 26,40"/>' },
-    { id: 7, name: "Corona", path: '<path d="M6 38l4-22 10 10 4-18 4 18 10-10 4 22H6z"/>' }
-  ];
+  const PIECE_FILES = {
+    houses: [
+      "juegos/catan/piezas/casas/0_clasica.js",
+      "juegos/catan/piezas/casas/1_torre.js",
+      "juegos/catan/piezas/casas/2_cabana.js",
+      "juegos/catan/piezas/casas/3_pilar.js",
+      "juegos/catan/piezas/casas/4_capilla.js",
+      "juegos/catan/piezas/casas/5_bunker.js",
+      "juegos/catan/piezas/casas/6_pagoda.js",
+      "juegos/catan/piezas/casas/7_cristal.js"
+    ],
+    cities: [
+      "juegos/catan/piezas/ciudades/0_clasica.js",
+      "juegos/catan/piezas/ciudades/1_ciudadela.js",
+      "juegos/catan/piezas/ciudades/2_doble_torre.js",
+      "juegos/catan/piezas/ciudades/3_cupula.js",
+      "juegos/catan/piezas/ciudades/4_bastion.js",
+      "juegos/catan/piezas/ciudades/5_escalonada.js",
+      "juegos/catan/piezas/ciudades/6_aguja.js",
+      "juegos/catan/piezas/ciudades/7_corona.js"
+    ]
+  };
+
+  const FALLBACK_HOUSE = {
+    id: 0,
+    name: "Clásica",
+    render: (fill, stroke = "#0f172a") =>
+      `<svg viewBox="0 0 48 48" width="40" height="40" fill="${fill}" stroke="${stroke}" stroke-width="1.5"><polygon points="24,8 40,22 36,22 36,40 12,40 12,22 8,22"/></svg>`
+  };
+
+  const FALLBACK_CITY = {
+    id: 0,
+    name: "Clásica",
+    render: (fill, stroke = "#0f172a") =>
+      `<svg viewBox="0 0 48 48" width="40" height="40" fill="${fill}" stroke="${stroke}" stroke-width="1.5"><path d="M6 40V22l12-10 10 8v20H6zm24 0V14l6-6 6 6v26H30z"/></svg>`
+  };
 
   let ctx = null;
   let roomListener = null;
   let roomData = null;
   let state = null;
   let initInFlight = false;
-  let openPicker = null; // { playerName, kind: 'house' | 'city' } | null
+  let piecesReady = false;
+  let openPicker = null;
+  let selectedBrush = "wood";
+  let diceMounted = false;
+  let rollingInFlight = false;
 
   function setStatus(msg) {
     if (ctx && ctx.statusEl) ctx.statusEl.textContent = msg;
   }
 
-  function defaultSetupState(playersObj) {
-    const names = Object.keys(playersObj || {});
-    const customizations = {};
-    names.forEach((name) => {
-      customizations[name] = { house: 0, city: 0, ready: false };
-    });
-    return {
-      phase: "mode", // "mode" | "board" | "pieces" | "ready"
-      mode: "normal", // "normal" | "custom" (bloqueado por ahora)
-      boardType: "beginners", // "beginners" | "random" | "custom"
-      createMode: "solo_admin", // "solo_admin" | "together" | "turns"
-      customizations
-    };
+  function hexPoints(cx, cy, r = 22.9) {
+    const pts = [];
+    for (let i = 0; i < 6; i++) {
+      const ang = (Math.PI / 180) * (60 * i - 90);
+      pts.push(`${(cx + r * Math.cos(ang)).toFixed(1)},${(cy + r * Math.sin(ang)).toFixed(1)}`);
+    }
+    return pts.join(" ");
   }
 
-  async function ensureState(data) {
-    if (initInFlight || data.catanState) return;
-    initInFlight = true;
-    try {
-      const snap = await ctx.roomRef.child("catanState").once("value");
-      if (snap.exists()) return;
-      await ctx.roomRef.update({
-        catanState: defaultSetupState(data.players || {})
-      });
-    } finally {
-      initInFlight = false;
+  function buildBeginnersTiles() {
+    return HEX_SLOTS.map((s) => s.beginner);
+  }
+
+  function buildRandomTiles() {
+    const pool = [];
+    Object.entries(TERRAIN_META).forEach(([key, meta]) => {
+      for (let i = 0; i < meta.count; i++) pool.push(key);
+    });
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
     }
+    return pool;
+  }
+
+  function loadScriptOnce(src) {
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector(`script[data-catan-piece="${src}"]`);
+      if (existing) {
+        if (existing.dataset.loaded === "1") return resolve();
+        existing.addEventListener("load", () => resolve(), { once: true });
+        existing.addEventListener("error", () => reject(new Error(`No se pudo cargar ${src}`)), { once: true });
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = src;
+      script.dataset.catanPiece = src;
+      script.onload = () => {
+        script.dataset.loaded = "1";
+        resolve();
+      };
+      script.onerror = () => reject(new Error(`No se pudo cargar ${src}`));
+      document.body.appendChild(script);
+    });
+  }
+
+  async function ensurePiecesLoaded() {
+    if (piecesReady) return;
+    window.MesaCatanPieces = window.MesaCatanPieces || { houses: [], cities: [] };
+    await Promise.all([
+      ...PIECE_FILES.houses.map(loadScriptOnce),
+      ...PIECE_FILES.cities.map(loadScriptOnce)
+    ]);
+    piecesReady = true;
+  }
+
+  function getVariants(kind) {
+    const store = window.MesaCatanPieces || { houses: [], cities: [] };
+    const isCity = kind === "city";
+    const fallback = isCity ? FALLBACK_CITY : FALLBACK_HOUSE;
+    const rawList = isCity ? store.cities : store.houses;
+    return Array.from({ length: 8 }, (_, idx) => rawList?.[idx] || { ...fallback, id: idx });
+  }
+
+  function getPieceVariant(kind, variantId) {
+    const list = getVariants(kind);
+    return list[Number(variantId)] || list[0];
   }
 
   function renderPieceSvg(kind, variantId, colorHex) {
-    const list = kind === "city" ? CITY_VARIANTS : HOUSE_VARIANTS;
-    const item = list[variantId] || list[0];
-    return `<svg viewBox="0 0 48 48" width="40" height="40" fill="${colorHex}" stroke="#0f172a" stroke-width="1.5">${item.path}</svg>`;
+    const item = getPieceVariant(kind, variantId);
+    return typeof item.render === "function" ? item.render(colorHex, "#0f172a") : FALLBACK_HOUSE.render(colorHex, "#0f172a");
   }
 
   function getPlayerColor(name) {
@@ -90,9 +180,274 @@ window.MesaGames.catan = (() => {
     return players.every((name) => Boolean(customizations?.[name]?.ready));
   }
 
+  function defaultSetupState(playersObj) {
+    const names = Object.keys(playersObj || {});
+    const customizations = {};
+    names.forEach((name) => {
+      customizations[name] = { house: 0, city: 0, ready: false };
+    });
+    return {
+      phase: "mode",
+      mode: "normal",
+      boardType: "beginners",
+      createMode: "solo_admin",
+      customizations,
+      board: {
+        tiles: Array(19).fill(null),
+        completed: false,
+        turnDraft: {
+          status: "rolls",
+          rolls: {},
+          contenders: names,
+          turnOrder: [],
+          turnIndex: 0,
+          selectedTile: "wood",
+          remaining: {
+            wood: 4, wool: 4, wheat: 4, clay: 3, ore: 3, desert: 1
+          }
+        }
+      }
+    };
+  }
+
+  async function ensureState(data) {
+    if (initInFlight || data.catanState) return;
+    initInFlight = true;
+    try {
+      const snap = await ctx.roomRef.child("catanState").once("value");
+      if (snap.exists()) return;
+      await ctx.roomRef.update({ catanState: defaultSetupState(data.players || {}) });
+    } finally {
+      initInFlight = false;
+    }
+  }
+
   async function patchState(partial) {
     if (!ctx || !ctx.isAdmin) return;
     await ctx.roomRef.child("catanState").update(partial);
+  }
+
+  async function enterBoardPhase() {
+    if (!ctx || !ctx.isAdmin || !state) return;
+    const players = Object.keys(roomData?.players || {});
+    const boardType = state.boardType || "beginners";
+    const createMode = state.createMode || "solo_admin";
+
+    if (boardType === "beginners") {
+      await patchState({
+        phase: "board_build",
+        board: {
+          tiles: buildBeginnersTiles(),
+          completed: true,
+          turnDraft: null
+        }
+      });
+      return;
+    }
+
+    if (boardType === "random") {
+      await patchState({
+        phase: "board_build",
+        board: {
+          tiles: buildRandomTiles(),
+          completed: true,
+          turnDraft: null
+        }
+      });
+      return;
+    }
+
+    if (createMode === "turns") {
+      await patchState({
+        phase: "board_build",
+        board: {
+          tiles: Array(19).fill(null),
+          completed: false,
+          turnDraft: {
+            status: "rolls",
+            rolls: {},
+            contenders: players,
+            turnOrder: [],
+            turnIndex: 0,
+            selectedTile: "wood",
+            remaining: { wood: 4, wool: 4, wheat: 4, clay: 3, ore: 3, desert: 1 }
+          }
+        }
+      });
+      return;
+    }
+
+    await patchState({
+      phase: "board_build",
+      board: {
+        tiles: Array(19).fill(null),
+        completed: false,
+        turnDraft: null
+      }
+    });
+  }
+
+  async function handleRollOrderDice() {
+    if (!ctx || !state?.board?.turnDraft || rollingInFlight) return;
+    const draft = state.board.turnDraft;
+    if (draft.status !== "rolls") return;
+
+    const contenders = Array.isArray(draft.contenders) && draft.contenders.length
+      ? draft.contenders
+      : Object.keys(roomData?.players || {});
+    const rolls = { ...(draft.rolls || {}) };
+
+    if (!contenders.includes(ctx.playerName) || typeof rolls[ctx.playerName] === "number") return;
+
+    rollingInFlight = true;
+    try {
+      const value = Math.floor(Math.random() * 6) + 1;
+      const myColor = roomData?.players?.[ctx.playerName]?.color || "white";
+
+      if (window.MesaDado) {
+        await window.MesaDado.girar({
+          value,
+          color: myColor,
+          caption: `${ctx.playerName} sacó`,
+          duration: 1100,
+          holdMs: 500
+        });
+      }
+
+      const snap = await ctx.roomRef.child("catanState/board/turnDraft").once("value");
+      const currentDraft = snap.val() || draft;
+      const nextRolls = { ...(currentDraft.rolls || {}), [ctx.playerName]: value };
+      const activeContenders = currentDraft.contenders || contenders;
+      const allRolled = activeContenders.every((name) => typeof nextRolls[name] === "number");
+
+      if (!allRolled) {
+        await ctx.roomRef.child("catanState/board/turnDraft/rolls").set(nextRolls);
+        return;
+      }
+
+      const entries = activeContenders.map((name) => ({ name, roll: nextRolls[name] }));
+      const maxRoll = Math.max(...entries.map((e) => e.roll));
+      const topPlayers = entries.filter((e) => e.roll === maxRoll).map((e) => e.name);
+
+      if (topPlayers.length > 1) {
+        const resetRolls = {};
+        activeContenders.forEach((name) => {
+          if (!topPlayers.includes(name)) resetRolls[name] = nextRolls[name];
+        });
+        await ctx.roomRef.child("catanState/board/turnDraft").update({
+          rolls: resetRolls,
+          contenders: topPlayers
+        });
+        return;
+      }
+
+      const sortedOrder = [...entries]
+        .sort((a, b) => b.roll - a.roll)
+        .map((e) => e.name);
+
+      await ctx.roomRef.child("catanState/board/turnDraft").update({
+        rolls: nextRolls,
+        turnOrder: sortedOrder,
+        turnIndex: 0,
+        status: "drafting"
+      });
+    } finally {
+      rollingInFlight = false;
+    }
+  }
+
+  async function placeTileAtSlot(slotIdx) {
+    if (!ctx || !state?.board) return;
+    const tiles = [...(state.board.tiles || Array(19).fill(null))];
+    if (tiles[slotIdx]) return;
+
+    const boardType = state.boardType;
+    const createMode = state.createMode;
+    if (boardType !== "custom") return;
+
+    if (createMode === "solo_admin") {
+      if (!ctx.isAdmin) return;
+      tiles[slotIdx] = selectedBrush;
+      await ctx.roomRef.child("catanState/board").update({
+        tiles,
+        completed: tiles.every(Boolean)
+      });
+      return;
+    }
+
+    if (createMode === "together") {
+      tiles[slotIdx] = selectedBrush;
+      await ctx.roomRef.child("catanState/board").update({
+        tiles,
+        completed: tiles.every(Boolean)
+      });
+      return;
+    }
+
+    if (createMode === "turns") {
+      const draft = state.board.turnDraft;
+      if (!draft || draft.status !== "drafting") return;
+      const order = draft.turnOrder || [];
+      const currentTurnName = order[draft.turnIndex % Math.max(order.length, 1)];
+      if (currentTurnName !== ctx.playerName) return;
+
+      const tileKey = draft.selectedTile || "wood";
+      const remaining = { ...(draft.remaining || {}) };
+      if ((remaining[tileKey] || 0) <= 0) return;
+
+      tiles[slotIdx] = tileKey;
+      remaining[tileKey] -= 1;
+      const completed = tiles.every(Boolean);
+      const nextIndex = (draft.turnIndex + 1) % Math.max(order.length, 1);
+
+      await ctx.roomRef.child("catanState/board").update({
+        tiles,
+        completed,
+        "turnDraft/remaining": remaining,
+        "turnDraft/turnIndex": nextIndex,
+        "turnDraft/status": completed ? "done" : "drafting"
+      });
+    }
+  }
+
+  function renderBoardSvg(tiles, canClickSlot) {
+    const polys = HEX_SLOTS.map((slot) => {
+      const terrain = tiles[slot.id];
+      const meta = terrain ? TERRAIN_META[terrain] : null;
+      const fill = meta ? meta.fill : "#1e293b";
+      const stroke = meta ? meta.stroke : "#475569";
+      const label = meta ? meta.label.slice(0, 3).toUpperCase() : "+";
+      const textColor = meta ? meta.text : "#94a3b8";
+
+      return `
+        <g>
+          <polygon
+            class="ct-hex-poly ${canClickSlot && !terrain ? "" : "is-locked"}"
+            data-slot="${slot.id}"
+            points="${hexPoints(slot.cx, slot.cy)}"
+            fill="${fill}"
+            stroke="${stroke}"
+            stroke-width="1.5"
+            stroke-linejoin="round"
+          />
+          <text
+            x="${slot.cx}"
+            y="${slot.cy + 2.5}"
+            text-anchor="middle"
+            font-size="6.8"
+            font-weight="700"
+            fill="${textColor}"
+            pointer-events="none"
+          >${label}</text>
+        </g>
+      `;
+    }).join("");
+
+    return `
+      <svg class="ct-hex-svg" viewBox="-115.1 -104.0 230.3 208.0" xmlns="http://www.w3.org/2000/svg">
+        ${polys}
+      </svg>
+    `;
   }
 
   function render() {
@@ -106,18 +461,15 @@ window.MesaGames.catan = (() => {
       { id: "mode", label: "1. Modo" },
       { id: "board", label: "2. Tablero" },
       { id: "pieces", label: "3. Casas y Ciudades" },
-      { id: "ready", label: "4. Resumen" }
+      { id: "ready", label: "4. Resumen" },
+      { id: "board_build", label: "5. Mapa" }
     ];
 
-    const stepOrder = steps.map((s) => s.id);
-    const activeIdx = stepOrder.indexOf(phase);
-
-    const stepperHtml = steps
-      .map((s, idx) => {
-        const cls = idx === activeIdx ? "is-active" : idx < activeIdx ? "is-done" : "";
-        return `<span class="ct-step ${cls}">${s.label}</span>`;
-      })
-      .join("");
+    const activeIdx = Math.max(0, steps.findIndex((s) => s.id === phase));
+    const stepperHtml = steps.map((s, idx) => {
+      const cls = idx === activeIdx ? "is-active" : idx < activeIdx ? "is-done" : "";
+      return `<span class="ct-step ${cls}">${s.label}</span>`;
+    }).join("");
 
     let bodyHtml = "";
 
@@ -146,45 +498,31 @@ window.MesaGames.catan = (() => {
       const showCreateOptions = state.boardType === "custom";
       bodyHtml = `
         <h3>Paso 2: Selección de tablero (Modo Normal)</h3>
-        <p class="ct-muted">${isAdmin ? "Selecciona el tipo de tablero." : "El administrador está eligiendo el tablero."}</p>
         <div class="ct-card-grid">
           <button type="button" class="ct-option ${state.boardType === "beginners" ? "is-selected" : ""}" data-action="set-board" data-board="beginners" ${!isAdmin ? "disabled" : ""}>
             <strong>Tablero de principiantes</strong>
-            <div class="ct-muted">Distribución clásica recomendada.</div>
           </button>
           <button type="button" class="ct-option ${state.boardType === "random" ? "is-selected" : ""}" data-action="set-board" data-board="random" ${!isAdmin ? "disabled" : ""}>
             <strong>Tablero al azar</strong>
-            <div class="ct-muted">Terrenos y fichas generadas aleatoriamente.</div>
           </button>
           <button type="button" class="ct-option ${state.boardType === "custom" ? "is-selected" : ""}" data-action="set-board" data-board="custom" ${!isAdmin ? "disabled" : ""}>
             <strong>Crear tablero</strong>
-            <div class="ct-muted">Define quién construye el mapa.</div>
           </button>
         </div>
-
         ${showCreateOptions ? `
           <div class="ct-subbox">
             <strong>Modo de creación de tablero</strong>
             <div class="ct-card-grid">
-              <button type="button" class="ct-option ${state.createMode === "solo_admin" ? "is-selected" : ""}" data-action="set-create-mode" data-create="solo_admin" ${!isAdmin ? "disabled" : ""}>
-                <strong>El admin lo crea solo</strong>
-              </button>
-              <button type="button" class="ct-option ${state.createMode === "together" ? "is-selected" : ""}" data-action="set-create-mode" data-create="together" ${!isAdmin ? "disabled" : ""}>
-                <strong>Todos juntos</strong>
-              </button>
-              <button type="button" class="ct-option ${state.createMode === "turns" ? "is-selected" : ""}" data-action="set-create-mode" data-create="turns" ${!isAdmin ? "disabled" : ""}>
-                <strong>Por turnos</strong>
-              </button>
+              <button type="button" class="ct-option ${state.createMode === "solo_admin" ? "is-selected" : ""}" data-action="set-create-mode" data-create="solo_admin" ${!isAdmin ? "disabled" : ""}><strong>El admin lo crea solo</strong></button>
+              <button type="button" class="ct-option ${state.createMode === "together" ? "is-selected" : ""}" data-action="set-create-mode" data-create="together" ${!isAdmin ? "disabled" : ""}><strong>Todos juntos</strong></button>
+              <button type="button" class="ct-option ${state.createMode === "turns" ? "is-selected" : ""}" data-action="set-create-mode" data-create="turns" ${!isAdmin ? "disabled" : ""}><strong>Por turnos</strong></button>
             </div>
           </div>
         ` : ""}
-
         <div class="ct-actions">
           ${isAdmin
-            ? `
-              <button type="button" class="btn btn-secondary btn-sm" data-action="go-phase" data-phase="mode">Atrás</button>
-              <button type="button" class="btn btn-primary btn-sm" data-action="go-phase" data-phase="pieces">Siguiente: Casas y ciudades</button>
-            `
+            ? `<button type="button" class="btn btn-secondary btn-sm" data-action="go-phase" data-phase="mode">Atrás</button>
+               <button type="button" class="btn btn-primary btn-sm" data-action="go-phase" data-phase="pieces">Siguiente: Casas y ciudades</button>`
             : `<span class="ct-muted">Esperando al administrador...</span>`}
         </div>
       `;
@@ -192,116 +530,173 @@ window.MesaGames.catan = (() => {
       const readyCount = players.filter((n) => customizations[n]?.ready).length;
       const everyoneReady = allPlayersReady(players, customizations);
 
-      const cardsHtml = players
-        .map((name) => {
-          const hex = getPlayerColor(name);
-          const cfg = customizations[name] || { house: 0, city: 0, ready: false };
-          const canEditThisCard = name === ctx.playerName && !cfg.ready;
+      const cardsHtml = players.map((name) => {
+        const hex = getPlayerColor(name);
+        const cfg = customizations[name] || { house: 0, city: 0, ready: false };
+        const canEdit = name === ctx.playerName && !cfg.ready;
+        const houseVariant = getPieceVariant("house", cfg.house || 0);
+        const cityVariant = getPieceVariant("city", cfg.city || 0);
 
-          return `
-            <div class="ct-player-card" style="--p-color:${hex};">
-              <div class="ct-player-head">
-                <strong>${name}${name === roomData.admin ? " (Admin)" : ""}</strong>
-                <span class="${cfg.ready ? "ct-badge-ready" : "ct-badge-wait"}">
-                  ${cfg.ready ? "Listo" : "Eligiendo"}
-                </span>
-              </div>
-              <div class="ct-piece-pair">
-                <button type="button" class="ct-piece-box" data-action="open-picker" data-player="${name}" data-kind="house" ${!canEditThisCard ? "disabled" : ""}>
-                  <span class="ct-muted">Casa</span>
-                  ${renderPieceSvg("house", cfg.house || 0, hex)}
-                  <small>${HOUSE_VARIANTS[cfg.house || 0].name}</small>
-                </button>
-                <button type="button" class="ct-piece-box" data-action="open-picker" data-player="${name}" data-kind="city" ${!canEditThisCard ? "disabled" : ""}>
-                  <span class="ct-muted">Ciudad</span>
-                  ${renderPieceSvg("city", cfg.city || 0, hex)}
-                  <small>${CITY_VARIANTS[cfg.city || 0].name}</small>
-                </button>
-              </div>
-              ${name === ctx.playerName ? `
-                <button type="button" class="btn ${cfg.ready ? "btn-secondary" : "btn-primary"} btn-sm" data-action="toggle-ready" data-player="${name}">
-                  ${cfg.ready ? "Cambiar selección" : "Confirmar casa y ciudad"}
-                </button>
-              ` : ""}
+        return `
+          <div class="ct-player-card" style="--p-color:${hex};">
+            <div class="ct-player-head">
+              <strong>${name}${name === roomData.admin ? " (Admin)" : ""}</strong>
+              <span class="${cfg.ready ? "ct-badge-ready" : "ct-badge-wait"}">${cfg.ready ? "Listo" : "Eligiendo"}</span>
             </div>
-          `;
-        })
-        .join("");
+            <div class="ct-piece-pair">
+              <button type="button" class="ct-piece-box" data-action="open-picker" data-player="${name}" data-kind="house" ${!canEdit ? "disabled" : ""}>
+                <span class="ct-muted">Casa</span>
+                ${renderPieceSvg("house", cfg.house || 0, hex)}
+                <small>${houseVariant.name}</small>
+              </button>
+              <button type="button" class="ct-piece-box" data-action="open-picker" data-player="${name}" data-kind="city" ${!canEdit ? "disabled" : ""}>
+                <span class="ct-muted">Ciudad</span>
+                ${renderPieceSvg("city", cfg.city || 0, hex)}
+                <small>${cityVariant.name}</small>
+              </button>
+            </div>
+            ${name === ctx.playerName ? `
+              <button type="button" class="btn ${cfg.ready ? "btn-secondary" : "btn-primary"} btn-sm" data-action="toggle-ready" data-player="${name}">
+                ${cfg.ready ? "Cambiar selección" : "Confirmar casa y ciudad"}
+              </button>
+            ` : ""}
+          </div>
+        `;
+      }).join("");
 
       let pickerHtml = "";
-      if (openPicker && openPicker.playerName === ctx.playerName) {
-        const myCfg = customizations[ctx.playerName] || { house: 0, city: 0, ready: false };
-        if (!myCfg.ready) {
-          const isCity = openPicker.kind === "city";
-          const variants = isCity ? CITY_VARIANTS : HOUSE_VARIANTS;
-          const currentVal = isCity ? (myCfg.city || 0) : (myCfg.house || 0);
-          const hex = getPlayerColor(ctx.playerName);
-
-          pickerHtml = `
-            <div class="ct-variants-picker" style="margin-top:14px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <strong>Elige tu ${isCity ? "ciudad" : "casa"} (8 opciones)</strong>
-                <button type="button" class="btn btn-secondary btn-sm" data-action="close-picker">Cerrar</button>
-              </div>
-              <div class="ct-variants-grid">
-                ${variants.map((v) => `
-                  <button type="button" class="ct-variant-btn ${v.id === currentVal ? "is-active" : ""}" data-action="pick-variant" data-kind="${openPicker.kind}" data-variant="${v.id}">
-                    ${renderPieceSvg(openPicker.kind, v.id, hex)}
-                    <span>${v.name}</span>
-                  </button>
-                `).join("")}
-              </div>
+      if (openPicker && openPicker.playerName === ctx.playerName && !customizations[ctx.playerName]?.ready) {
+        const isCity = openPicker.kind === "city";
+        const variants = getVariants(openPicker.kind);
+        const currentVal = isCity ? (customizations[ctx.playerName]?.city || 0) : (customizations[ctx.playerName]?.house || 0);
+        const hex = getPlayerColor(ctx.playerName);
+        pickerHtml = `
+          <div class="ct-variants-picker" style="margin-top:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>Elige tu ${isCity ? "ciudad" : "casa"} (8 opciones)</strong>
+              <button type="button" class="btn btn-secondary btn-sm" data-action="close-picker">Cerrar</button>
             </div>
-          `;
-        }
+            <div class="ct-variants-grid">
+              ${variants.map((v, idx) => `
+                <button type="button" class="ct-variant-btn ${idx === currentVal ? "is-active" : ""}" data-action="pick-variant" data-kind="${openPicker.kind}" data-variant="${idx}">
+                  ${renderPieceSvg(openPicker.kind, idx, hex)}
+                  <span>${v.name}</span>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        `;
       }
 
       bodyHtml = `
         <h3>Paso 3: Personalización de casas y ciudades</h3>
-        <p class="ct-muted">Confirmados: <strong>${readyCount} / ${players.length}</strong>. Cada jugador toca su casa o ciudad para ver 8 opciones.</p>
+        <p class="ct-muted">Confirmados: <strong>${readyCount} / ${players.length}</strong>.</p>
         <div class="ct-players-grid">${cardsHtml}</div>
         ${pickerHtml}
         <div class="ct-actions">
           ${isAdmin
-            ? `
-              <button type="button" class="btn btn-secondary btn-sm" data-action="go-phase" data-phase="board">Atrás</button>
-              <button type="button" class="btn btn-primary btn-sm" data-action="go-phase" data-phase="ready" ${!everyoneReady ? "disabled" : ""}>
-                ${everyoneReady ? "Continuar" : `Esperando confirmaciones (${readyCount}/${players.length})`}
-              </button>
-            `
-            : `<span class="ct-muted">${everyoneReady ? "Todos listos, esperando al admin..." : "Confirma tu casa y ciudad para continuar."}</span>`}
+            ? `<button type="button" class="btn btn-secondary btn-sm" data-action="go-phase" data-phase="board">Atrás</button>
+               <button type="button" class="btn btn-primary btn-sm" data-action="go-phase" data-phase="ready" ${!everyoneReady ? "disabled" : ""}>
+                 ${everyoneReady ? "Continuar" : `Esperando (${readyCount}/${players.length})`}
+               </button>`
+            : `<span class="ct-muted">Confirma tu casa y ciudad para continuar.</span>`}
         </div>
       `;
-    } else {
+    } else if (phase === "ready") {
       const boardLabel =
-        state.boardType === "beginners"
-          ? "Principiantes"
-          : state.boardType === "random"
-            ? "Al azar"
-            : `Crear tablero (${state.createMode})`;
+        state.boardType === "beginners" ? "Principiantes" : state.boardType === "random" ? "Al azar" : `Crear tablero (${state.createMode})`;
 
       bodyHtml = `
         <h3>Preparación completada</h3>
-        <p class="ct-muted">Modo: <strong>Normal</strong> · Tablero: <strong>${boardLabel}</strong> · Todos confirmaron sus piezas.</p>
-        <div class="ct-players-grid">
-          ${players.map((name) => {
-            const hex = getPlayerColor(name);
-            const cfg = customizations[name] || { house: 0, city: 0 };
-            return `
-              <div class="ct-player-card" style="--p-color:${hex};">
-                <strong>${name}</strong>
-                <div class="ct-piece-pair">
-                  <div class="ct-piece-box">${renderPieceSvg("house", cfg.house || 0, hex)}<small>${HOUSE_VARIANTS[cfg.house || 0].name}</small></div>
-                  <div class="ct-piece-box">${renderPieceSvg("city", cfg.city || 0, hex)}<small>${CITY_VARIANTS[cfg.city || 0].name}</small></div>
-                </div>
-              </div>
-            `;
-          }).join("")}
-        </div>
+        <p class="ct-muted">Modo: <strong>Normal</strong> · Tablero: <strong>${boardLabel}</strong>.</p>
         <div class="ct-actions">
           ${isAdmin
-            ? `<button type="button" class="btn btn-secondary btn-sm" data-action="go-phase" data-phase="pieces">Volver a piezas</button>`
-            : `<span class="ct-muted">Listo para la siguiente fase del tablero.</span>`}
+            ? `<button type="button" class="btn btn-secondary btn-sm" data-action="go-phase" data-phase="pieces">Volver a piezas</button>
+               <button type="button" class="btn btn-primary btn-sm" data-action="enter-board">Ir al tablero</button>`
+            : `<span class="ct-muted">Esperando a que el admin abra el tablero...</span>`}
+        </div>
+      `;
+    } else {
+      const board = state.board || { tiles: Array(19).fill(null), completed: false, turnDraft: null };
+      const tiles = board.tiles || Array(19).fill(null);
+      const draft = board.turnDraft;
+      const isTurnDraft = state.boardType === "custom" && state.createMode === "turns" && draft;
+
+      let canClickSlot = false;
+      let sideHtml = "";
+
+      if (state.boardType === "custom" && state.createMode === "solo_admin") {
+        canClickSlot = isAdmin && !board.completed;
+        sideHtml = `
+          <strong>Losetas (Solo Admin)</strong>
+          <div class="ct-palette-grid">
+            ${Object.entries(TERRAIN_META).map(([k, m]) => `
+              <button type="button" class="ct-palette-btn ${selectedBrush === k ? "is-active" : ""}" data-action="select-brush" data-tile="${k}" ${!isAdmin ? "disabled" : ""}>
+                <span class="ct-swatch" style="background:${m.fill};"></span>${m.label}
+              </button>
+            `).join("")}
+          </div>
+        `;
+      } else if (state.boardType === "custom" && state.createMode === "together") {
+        canClickSlot = !board.completed;
+        sideHtml = `
+          <strong>Losetas (Todos juntos)</strong>
+          <div class="ct-palette-grid">
+            ${Object.entries(TERRAIN_META).map(([k, m]) => `
+              <button type="button" class="ct-palette-btn ${selectedBrush === k ? "is-active" : ""}" data-action="select-brush" data-tile="${k}">
+                <span class="ct-swatch" style="background:${m.fill};"></span>${m.label}
+              </button>
+            `).join("")}
+          </div>
+        `;
+      } else if (isTurnDraft) {
+        const rolls = draft.rolls || {};
+        const contenders = draft.contenders || players;
+        const activeTile = draft.selectedTile || "wood";
+        const remaining = draft.remaining || {};
+        const order = draft.turnOrder || [];
+        const currentTurnName = order[draft.turnIndex % Math.max(order.length, 1)];
+        canClickSlot = draft.status === "drafting" && currentTurnName === ctx.playerName;
+
+        const rollsRows = players.map((name) => {
+          const rVal = rolls[name];
+          const inPool = contenders.includes(name);
+          return `<div class="ct-roll-row"><span>${name}${inPool && draft.status === "rolls" ? " (tira)" : ""}</span><strong>${typeof rVal === "number" ? rVal : "-"}</strong></div>`;
+        }).join("");
+
+        sideHtml = `
+          <strong>Construcción por turnos</strong>
+          <div class="ct-roll-list">${rollsRows}</div>
+          <div id="ct-dado-slot"></div>
+          ${draft.status === "drafting" ? `
+            <div class="ct-muted">Turno de: <strong>${currentTurnName}</strong></div>
+            <div class="ct-palette-grid">
+              ${Object.entries(TERRAIN_META).map(([k, m]) => {
+                const rem = remaining[k] ?? 0;
+                return `
+                  <button type="button" class="ct-palette-btn ${activeTile === k ? "is-active" : ""}" data-action="draft-tile" data-tile="${k}" ${currentTurnName !== ctx.playerName || rem <= 0 ? "disabled" : ""}>
+                    <span class="ct-swatch" style="background:${m.fill};"></span>${m.label} (${rem})
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          ` : ""}
+        `;
+      } else {
+        sideHtml = `
+          <strong>Tablero listo</strong>
+          <p class="ct-muted">Modo: ${state.boardType === "beginners" ? "Principiantes" : "Al azar"}.</p>
+        `;
+      }
+
+      bodyHtml = `
+        <h3>Tablero (${tiles.filter(Boolean).length} / 19 losetas)</h3>
+        <div class="ct-board-layout">
+          <div class="ct-hex-stage">${renderBoardSvg(tiles, canClickSlot)}</div>
+          <div class="ct-side-panel">
+            ${sideHtml}
+            ${isAdmin ? `<button type="button" class="btn btn-secondary btn-sm" data-action="go-phase" data-phase="board">Cambiar opción de tablero</button>` : ""}
+          </div>
         </div>
       `;
     }
@@ -310,7 +705,7 @@ window.MesaGames.catan = (() => {
       <div class="ct-panel">
         <div class="ct-top">
           <div>
-            <strong>Catán · Preparación de sala</strong>
+            <strong>Catán</strong>
             <div class="ct-muted">Admin: <strong>${roomData.admin}</strong></div>
           </div>
           <span class="ct-badge-ready">${isAdmin ? "Control de admin" : "Vista de jugador"}</span>
@@ -320,8 +715,38 @@ window.MesaGames.catan = (() => {
       </div>
     `;
 
+    syncTurnDado(phase);
     bindEvents();
-    setStatus(`Catán · Paso: ${steps[activeIdx]?.label || phase}`);
+    setStatus(`Catán · ${steps[activeIdx]?.label || phase}`);
+  }
+
+  function syncTurnDado(phase) {
+    const slot = ctx?.container?.querySelector("#ct-dado-slot");
+    const draft = state?.board?.turnDraft;
+    if (phase !== "board_build" || !slot || !draft || draft.status !== "rolls" || !window.MesaDado) {
+      if (diceMounted && window.MesaDado?.desmontar) {
+        window.MesaDado.desmontar();
+        diceMounted = false;
+      }
+      return;
+    }
+
+    if (!diceMounted) {
+      window.MesaDado.montar(slot, { onRoll: handleRollOrderDice });
+      diceMounted = true;
+    }
+
+    const contenders = draft.contenders || [];
+    const rolls = draft.rolls || {};
+    const canRoll = contenders.includes(ctx.playerName) && typeof rolls[ctx.playerName] !== "number" && !rollingInFlight;
+    const myColor = roomData?.players?.[ctx.playerName]?.color || "white";
+
+    window.MesaDado.configurarTurno({
+      activeTurn: canRoll,
+      color: myColor,
+      label: canRoll ? "Tira para definir el orden" : "Esperando tiradas de orden...",
+      disabled: !canRoll
+    });
   }
 
   function bindEvents() {
@@ -344,20 +769,18 @@ window.MesaGames.catan = (() => {
             if (!allPlayersReady(players, state?.customizations)) return;
           }
           await patchState({ phase: nextPhase });
+        } else if (action === "enter-board" && ctx.isAdmin) {
+          await enterBoardPhase();
         } else if (action === "open-picker") {
-          const pName = el.dataset.player;
-          if (pName !== ctx.playerName) return;
-          openPicker = { playerName: pName, kind: el.dataset.kind };
+          if (el.dataset.player !== ctx.playerName) return;
+          openPicker = { playerName: ctx.playerName, kind: el.dataset.kind };
           render();
         } else if (action === "close-picker") {
           openPicker = null;
           render();
         } else if (action === "pick-variant") {
-          const kind = el.dataset.kind;
-          const variantId = Number(el.dataset.variant) || 0;
-          const base = state?.customizations?.[ctx.playerName] || { house: 0, city: 0, ready: false };
           await ctx.roomRef.child(`catanState/customizations/${ctx.playerName}`).update({
-            [kind]: variantId,
+            [el.dataset.kind]: Number(el.dataset.variant) || 0,
             ready: false
           });
         } else if (action === "toggle-ready") {
@@ -366,7 +789,18 @@ window.MesaGames.catan = (() => {
           const current = Boolean(state?.customizations?.[pName]?.ready);
           if (!current) openPicker = null;
           await ctx.roomRef.child(`catanState/customizations/${pName}/ready`).set(!current);
+        } else if (action === "select-brush") {
+          selectedBrush = el.dataset.tile;
+          render();
+        } else if (action === "draft-tile") {
+          await ctx.roomRef.child("catanState/board/turnDraft/selectedTile").set(el.dataset.tile);
         }
+      });
+    });
+
+    ctx.container.querySelectorAll(".ct-hex-poly[data-slot]").forEach((poly) => {
+      poly.addEventListener("click", () => {
+        placeTileAtSlot(Number(poly.dataset.slot));
       });
     });
   }
@@ -375,6 +809,13 @@ window.MesaGames.catan = (() => {
     ctx = context;
     initInFlight = false;
     openPicker = null;
+    diceMounted = false;
+    rollingInFlight = false;
+
+    ensurePiecesLoaded().catch((err) => {
+      console.error(err);
+      setStatus("Aviso: usando piezas de respaldo.");
+    });
 
     roomListener = ctx.roomRef.on("value", async (snap) => {
       const data = snap.val();
@@ -389,21 +830,20 @@ window.MesaGames.catan = (() => {
       const players = Object.keys(data.players || {});
       const customizations = { ...(data.catanState.customizations || {}) };
       players.forEach((name) => {
-        if (!customizations[name]) {
-          customizations[name] = { house: 0, city: 0, ready: false };
-        }
+        if (!customizations[name]) customizations[name] = { house: 0, city: 0, ready: false };
       });
 
-      state = {
-        ...data.catanState,
-        customizations
-      };
-
+      state = { ...data.catanState, customizations };
       render();
     });
   }
 
   function destroy() {
+    if (diceMounted && window.MesaDado?.desmontar) {
+      window.MesaDado.desmontar();
+    }
+    diceMounted = false;
+    rollingInFlight = false;
     if (ctx && roomListener) ctx.roomRef.off("value", roomListener);
     roomListener = null;
     roomData = null;
